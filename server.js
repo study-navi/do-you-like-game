@@ -381,7 +381,7 @@ function cardPartners(room, key){
   cardDealsOf(room).forEach(function(d){
     if(!d.gaveQty) return;
     const other = d.customerKey === key ? d.shopKey : (d.shopKey === key ? d.customerKey : null);
-    if(other && other !== CARD_ALT_KEY && other !== key) set[other] = 1;
+    if(other && other !== key) set[other] = 1;   /* ALT の せんせいも 1にん と かぞえる */
   });
   return Object.keys(set).length;
 }

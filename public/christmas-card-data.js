@@ -34,8 +34,8 @@
           { id: "letter",    en: "letter", ja: "てがみ", emoji: "✉️", art: "a" },
           { id: "house",     en: "house", ja: "いえ", emoji: "🏠", art: "a" },
           { id: "milk",      en: "milk", ja: "ミルク", emoji: "🥛", art: "" },
-          { id: "penguin",   en: "penguin", ja: "ペンギン", emoji: "🐧", art: "a", rare: true },
-          { id: "bear",      en: "bear", ja: "くま", emoji: "🐻", art: "a", rare: true },
+          { id: "mrsclaus", en: "Mrs. Claus", ja: "サンタの おくさん", emoji: "🤶", art: "", rare: true },
+          { id: "toy",      en: "toy",        ja: "おもちゃ",         emoji: "🧸", art: "a", rare: true },
           { id: "heart",     en: "heart", ja: "ハート", emoji: "❤️", art: "a", rare: true }
         ]
       }

@@ -367,11 +367,14 @@ function cardDealsOf(room){
   return cardEx.deals[room];
 }
 const CARD_PAIR_MAX = 10;
-/* ALT の せんせいの おみせ: ぜんぶの かたち・いろ・おおきさが ある。1にんに つき 3かいまで（1かいで 10こまで） */
+/* ALT の せんせいの おみせ: ぜんぶの かたち・いろ・おおきさが ある。1にんに つき 1にちに 3かいまで（1かいで 10こまで） */
 const CARD_ALT_KEY = 'alt', CARD_ALT_TIMES = 3, CARD_ALT_QTY = 10;
+/* 日本時間の「きょう」（ALT の 3かいは 1にち ごとに もどる） */
+function cardDayOf(t){ return Math.floor(((t || 0) + 9 * 3600 * 1000) / 86400000); }
 function cardAltUsed(room, customerKey){
   let n = 0;
-  cardDealsOf(room).forEach(function(d){ if(d.shopKey === CARD_ALT_KEY && d.customerKey === customerKey && d.gaveQty) n++; });
+  const day = cardDayOf(Date.now());
+  cardDealsOf(room).forEach(function(d){ if(d.shopKey === CARD_ALT_KEY && d.customerKey === customerKey && d.gaveQty && cardDayOf(d.updatedAt) === day) n++; });
   return n;
 }
 /* ガチャ: こうりゅうした ともだち 3にんごとに 1かい（ALT は かぞえない）。けっかは サーバーが きめる */

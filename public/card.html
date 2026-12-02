@@ -1351,7 +1351,7 @@ function exRender(){
   var me = norm(ex.me);
   // 自分の おみせ
   var st = d.myShop ? d.myShop.stock : [];
-  if(isAlt()) document.getElementById('exStock').innerHTML = '<span class="wait">🌟 ALTの せんせいは、ぜんぶの かたち・いろ・おおきさを あげられるよ（1にん 3かいまで）</span>'; else
+  if(isAlt()) document.getElementById('exStock').innerHTML = '<span class="wait">🌟 ALTの せんせいは、ぜんぶの かたち・いろ・おおきさを あげられるよ（1にん 1にちに 3かいまで）</span>'; else
   document.getElementById('exStock').innerHTML = st.length ? st.map(function(it){ return stockChip(it); }).join('') : '<span class="wait">ざいりょうは ぜんぶ なくなったよ</span>';
   // ともだちの おみせ
   var sh = document.getElementById('exShops');
@@ -1494,7 +1494,7 @@ document.getElementById('exOv').addEventListener('click', function(ev){
   if(ds.nogo){ document.getElementById('exConfirm').style.display = 'none'; return; }
   if(ds.go || ds.again){
     document.getElementById('exConfirm').style.display = 'none';
-    exApi('/api/card/deal/start', { room: ex.room, me: ex.me, shop: ds.go || ds.again }).then(function(){ var dd = document.getElementById('exDeals'); if(dd && dd.scrollIntoView) dd.scrollIntoView({ behavior: 'smooth', block: 'start' }); return exPoll(); }).catch(function(e){ toast(e && e.message === 'limit' ? (norm(ds.go || ds.again) === 'alt' ? 'ALTの せんせいとは もう 3かい こうりゅうしたよ。ほかの ともだちの おみせに いこう' : 'この ともだちからは もう 10こ もらったよ。ほかの ともだちの おみせに いこう') : 'おみせに いけなかったよ'); });
+    exApi('/api/card/deal/start', { room: ex.room, me: ex.me, shop: ds.go || ds.again }).then(function(){ var dd = document.getElementById('exDeals'); if(dd && dd.scrollIntoView) dd.scrollIntoView({ behavior: 'smooth', block: 'start' }); return exPoll(); }).catch(function(e){ toast(e && e.message === 'limit' ? (norm(ds.go || ds.again) === 'alt' ? 'ALTの せんせいとは きょうは もう 3かい こうりゅうしたよ（あしたは また できるよ）。ほかの ともだちの おみせに いこう' : 'この ともだちからは もう 10こ もらったよ。ほかの ともだちの おみせに いこう') : 'おみせに いけなかったよ'); });
     return;
   }
   if(ds.boxsort){ try{ localStorage.setItem('card_boxsort', ds.boxsort); }catch(e){} ex.sig = ''; exRender(); renderBoxPanel(); return; }

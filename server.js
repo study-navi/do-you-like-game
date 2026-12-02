@@ -3044,6 +3044,19 @@ const server = http.createServer(function(req, res){
     serveFile(res, path.join(PUBLIC_DIR, 'card-common.js'), 'application/javascript; charset=utf-8');
     return;
   }
+  /* ---------- クリスマスツリーを つくろう（グリーティングカードと同じ しくみ。部屋の名前は xtree- から はじまる） ---------- */
+  if(req.method === 'GET' && url === '/xtree'){
+    serveFile(res, path.join(PUBLIC_DIR, 'xtree.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/xtree-teacher'){
+    serveFile(res, path.join(PUBLIC_DIR, 'xtree-teacher.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/xtree-mission.js'){
+    serveFile(res, path.join(PUBLIC_DIR, 'xtree-mission.js'), 'application/javascript; charset=utf-8');
+    return;
+  }
   if(req.method === 'GET' && url === '/card'){
     serveFile(res, path.join(PUBLIC_DIR, 'card.html'), 'text/html; charset=utf-8');
     return;

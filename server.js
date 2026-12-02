@@ -2575,6 +2575,7 @@ const server = http.createServer(function(req, res){
       shops: Object.keys(shops).filter(function(k){ return k !== me; }).map(function(k){ return k === CARD_ALT_KEY ? { label: shops[k].label, alt: true, got: 0, altLeft: Math.max(0, CARD_ALT_TIMES - cardAltUsed(room, me)), count: 0 } : { label: shops[k].label, count: shops[k].stock.length, got: cardGaveTo(room, k, me), have: cardStockSummary(shops[k].stock) }; }),
       pairMax: CARD_PAIR_MAX,
       gacha: cardGachaOf(room, me),
+      rb: (((cardEx.saves[room] || {})[cardKey(me)]) || {}).rb || 0,
       deals: deals.filter(function(d){ return d.state !== 'done' || Date.now() - d.updatedAt < 3600000; }).slice(-20).map(cardPublicDeal),
       inventory: inventory,
       mode: cardModeOf(room)
@@ -2671,7 +2672,9 @@ const server = http.createServer(function(req, res){
         hist.push({ label: prev.label, state: prev.state, more: prev.more || [], inventory: prev.inventory, at: prev.at, dev: prev.dev || '' });
         if(hist.length > 3) hist = hist.slice(hist.length - 3);
       }
-      cardEx.saves[room][key] = { label: label, state: st, more: more, inventory: inv, at: now, dev: dev, devSwitchedAt: switchedAt, hist: hist };
+      /* せんせいが もどした あと、せいとが まだ それを うけとって いない ままの うわがきは ことわる */
+      if(prev && prev.rb && body.rb !== undefined && (Number(body.rb) || 0) < prev.rb){ sendJson(res, 200, { ok: false, restored: true, rb: prev.rb }); return; }
+      cardEx.saves[room][key] = { label: label, state: st, more: more, inventory: inv, at: now, dev: dev, devSwitchedAt: switchedAt, hist: hist, rb: prev ? prev.rb || 0 : 0 };
       saveCardEx();
       sendJson(res, 200, { ok: true, at: now });
     });
@@ -2692,6 +2695,7 @@ const server = http.createServer(function(req, res){
       sv.hist.push({ label: sv.label, state: sv.state, more: sv.more || [], inventory: sv.inventory, at: sv.at, dev: sv.dev || '' });
       if(sv.hist.length > 3) sv.hist = sv.hist.slice(sv.hist.length - 3);
       sv.state = h.state; sv.more = h.more || []; sv.inventory = h.inventory; sv.at = Date.now(); sv.dev = h.dev || ''; sv.devSwitchedAt = null;
+      sv.rb = Date.now();   /* せいとの がめんに 「せんせいが もどしたよ」を とどける ばんごう */
       saveCardEx();
       sendJson(res, 200, { ok: true });
     });
@@ -2700,7 +2704,7 @@ const server = http.createServer(function(req, res){
   if(req.method === 'GET' && url === '/api/card/restore'){
     const room = normalizeRoom(getQueryParam(queryString, 'room'));
     const sv = (cardEx.saves[room] || {})[cardKey(getQueryParam(queryString, 'me'))] || null;
-    sendJson(res, 200, { save: sv ? { label: sv.label, state: sv.state, more: sv.more || [], inventory: sv.inventory, at: sv.at, dev: sv.dev || '' } : null });
+    sendJson(res, 200, { save: sv ? { label: sv.label, state: sv.state, more: sv.more || [], inventory: sv.inventory, at: sv.at, dev: sv.dev || '', rb: sv.rb || 0 } : null });
     return;
   }
   // 先生用: 教室の 生徒ぜんいんの ほぞんデータ

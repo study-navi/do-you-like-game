@@ -1263,6 +1263,8 @@ function exPoll(){
       applyPaletteLock();
       if(sig !== ex.sig){ ex.sig = sig; exRender(); }
       exBadge(d);
+      if(ex.rb === undefined) ex.rb = d.rb || 0;
+      else if((d.rb || 0) > ex.rb && !isAlt()) teacherRestored(d.rb);
     }).catch(function(){});
 }
 /* やりとりを ひらいて いない ときも、まっている ひとが いたら しらせる */
@@ -1524,7 +1526,7 @@ function scheduleCloudSave(){
   if(!cloud.dirty){ cloud.dirty = true; idStat('✏️ まだ ほぞんして いないよ（「ほぞん」を おすと すぐ ほぞん。5ふんごとに じどうでも ほぞん）', false); }
 }
 var DEV = (function(){ try{ var d = localStorage.getItem('card_dev'); if(!d){ d = Math.random().toString(36).slice(2, 12); localStorage.setItem('card_dev', d); } return d; }catch(e){ return 'nodev'; } })();
-function cloudBody(){ syncCur(); return { room: ex.room, me: ex.me, state: cards[0], more: cards.slice(1), inventory: localInv(), dev: DEV }; }
+function cloudBody(){ syncCur(); return { room: ex.room, me: ex.me, state: cards[0], more: cards.slice(1), inventory: localInv(), dev: DEV, rb: ex.rb }; }
 function cloudSave(manual){
   if(isAlt()) return;
   if(!idReady()){ if(manual === true) idStat('さきに コードと なまえを いれて「きめる」を おしてね', false); return; }
@@ -1537,6 +1539,7 @@ function cloudSave(manual){
   if(sig === cloud.lastSig){ if(manual === true){ cloud.dirty = false; idStat('☁️ ほぞんずみだよ（へんこうは ないよ）', true); } return; }
   idStat('☁️ ほぞんしているよ…', false);
   exApi('/api/card/save', body).then(function(d){
+    if(d && d.restored){ teacherRestored(d.rb); return; }
     cloud.lastSig = sig; cloud.dirty = false;
     var t = new Date(d.at || Date.now());
     idStat('☁️ ほぞんしたよ（' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + '）', true);
@@ -1556,12 +1559,23 @@ function checkRestore(auto){
   fetch('/api/card/restore?room=' + encodeURIComponent(ex.room) + '&me=' + encodeURIComponent(ex.me)).then(function(r){ return r.json(); }).then(function(d){
     var rb = document.getElementById('idRestore');
     if(!d.save){ rb.style.display = 'none'; return; }
-    ex.restoreData = d.save;
+    ex.restoreData = d.save; ex.rb = d.save.rb || 0;
     if(auto && !totalItems()){ doRestore(); return; }
     var t = new Date(d.save.at);
     rb.style.display = 'inline-block';
     idStat('☁️ サーバーに ほぞんが あるよ（' + (t.getMonth() + 1) + '/' + t.getDate() + ' ' + ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2) + '）', false);
   }).catch(function(){});
+}
+/* せんせいが 「もどす」を おしたら、せいとの がめんにも すぐ はんえいする */
+function teacherRestored(rb){
+  if(ex.rbBusy) return; ex.rbBusy = true;
+  fetch('/api/card/restore?room=' + encodeURIComponent(ex.room) + '&me=' + encodeURIComponent(ex.me)).then(function(r){ return r.json(); }).then(function(d){
+    ex.rbBusy = false;
+    if(!d.save) return;
+    ex.restoreData = d.save; ex.rb = d.save.rb || rb || 0;
+    doRestore();
+    toast('🔄 せんせいが カードを もとに もどしたよ');
+  }).catch(function(){ ex.rbBusy = false; });
 }
 function doRestore(){
   var sv = ex.restoreData; if(!sv) return;

@@ -125,7 +125,7 @@ function showHist(s){
       w.querySelector('button').addEventListener('click', function(){
         if(!confirm(s.label + ' の カードを この ほぞんに もどしますか？（いまの カードも まえの ほぞんに のこります）')) return;
         fetch('/api/card/rollback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room, me: s.meKey, idx: i }) })
-          .then(function(r){ return r.json(); }).then(function(){ document.getElementById('ov').className = 'overlay'; load(); });
+          .then(function(r){ return r.json(); }).then(function(){ document.getElementById('ov').className = 'overlay'; load(); alert('もどしたよ。' + s.label + ' の がめんには、すうびょうで はんえいされます。'); });
       });
       box.appendChild(w);
     });

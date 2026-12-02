@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>クリスマスビンゴよみあげ - Do you like ...? ゲーム</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: #F1EFE8; color: #2C2C2A; margin: 0; padding: 20px;
+    display: flex; justify-content: center;
+  }
+  .app { width: 100%; max-width: 640px; }
+  .title { font-size: 24px; font-weight: 700; text-align: center; margin-bottom: 4px; }
+  .room-tag { text-align: center; font-size: 13px; color: #888780; margin-bottom: 20px; }
+  .card {
+    background: #FFFFFF; border-radius: 20px; padding: 22px; margin-bottom: 16px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+  }
+  .size-row { display: flex; gap: 10px; justify-content: center; margin-bottom: 4px; }
+  .size-btn {
+    flex: 1; padding: 10px; border-radius: 12px; border: 2px solid #D3D1C7;
+    background: #FFFFFF; color: #5F5E5A; font-weight: 600; font-size: 15px; cursor: pointer;
+  }
+  .size-btn.active { border-color: #C8102E; background: #FFF0F0; color: #C8102E; }
+  .size-hint { text-align: center; font-size: 12px; color: #B4B2A9; margin-bottom: 4px; }
+  .current-word-box {
+    text-align: center; background: #F1EFE8; border-radius: 16px; padding: 26px 16px; margin-bottom: 16px;
+  }
+  .current-word-icon { font-size: 44px; color: #C8102E; }
+  .current-word-en { font-size: 28px; font-weight: 700; margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .current-word-ja { font-size: 15px; color: #888780; margin-top: 4px; }
+  .current-word-empty { color: #B4B2A9; font-size: 15px; padding: 20px 0; }
+  .speak-btn {
+    border: none; background: #EEEDFE; color: #534AB7; width: 34px; height: 34px;
+    border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 16px; line-height: 1; flex: 0 0 auto; cursor: pointer;
+  }
+  .next-btn {
+    width: 100%; padding: 20px; font-size: 20px; font-weight: 700; border-radius: 999px;
+    border: none; background: #C8102E; color: #FFFFFF; cursor: pointer; transition: transform 0.1s;
+  }
+  .next-btn:active { transform: scale(0.97); }
+  .next-btn:disabled { background: #D3D1C7; cursor: default; }
+  .progress-text { text-align: center; font-size: 13px; color: #888780; margin-top: 10px; }
+  .history-title { font-size: 14px; font-weight: 600; color: #5F5E5A; margin-bottom: 10px; }
+  .history-list { display: flex; flex-wrap: wrap; gap: 8px; }
+  .history-chip {
+    background: #F1EFE8; border-radius: 999px; padding: 6px 14px; font-size: 13px; color: #5F5E5A;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .history-empty { color: #B4B2A9; font-size: 13px; }
+  .footer-row { text-align: center; margin-top: 6px; }
+  .reset-btn { font-size: 13px; padding: 8px 16px; color: #993C1D; background: #FAECE7; border: none; border-radius: 999px; cursor: pointer; }
+  .room-overlay {
+    position: fixed; inset: 0; background: rgba(44,44,42,0.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+  }
+  .room-card { background: #FFFFFF; border-radius: 20px; padding: 24px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+  .room-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+  .room-sub { font-size: 13px; color: #888780; margin-bottom: 16px; }
+  .room-input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #D3D1C7; font-size: 16px; box-sizing: border-box; text-align: center; margin-bottom: 14px; }
+  .room-start-btn { width: 100%; padding: 12px; border-radius: 999px; border: 2px solid #C8102E; background: #FFF0F0; color: #C8102E; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .ranking-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #F1EFE8;
+  }
+  .ranking-row:last-child { border-bottom: none; }
+  .ranking-rank {
+    width: 24px; height: 24px; border-radius: 50%; background: #EEEDFE; color: #534AB7;
+    font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  }
+  .ranking-photo {
+    width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; background: #F1EFE8;
+  }
+  .ranking-photo-placeholder { display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .ranking-lines { font-size: 14px; font-weight: 600; color: #C8102E; flex: 1; }
+  .ranking-bingo-badge {
+    background: #FDF3D8; color: #A9740A; font-size: 11px; font-weight: 700; padding: 4px 8px; border-radius: 999px; flex: 0 0 auto;
+  }
+  .ranking-empty { color: #B4B2A9; font-size: 13px; }
+  .t-gc { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-bottom: 12px; }
+  .t-gc button { padding: 9px 0; border-radius: 10px; border: 1px solid #D3D1C7; background: #FFFFFF; font-size: 16px; font-weight: 700; color: #2C2C2A; cursor: pointer; }
+  .t-gc button.sel { background: #1D9E75; border-color: #1D9E75; color: #FFFFFF; }
+  .t-gc-name { text-align: left; font-size: 13px; color: #5F5E5A; font-weight: 600; margin-bottom: 6px; }
+  .room-preview { font-size: 14px; color: #C8102E; font-weight: 600; margin-bottom: 12px; min-height: 20px; }
+  .qr-card { max-width: 420px; }
+  .qr-tabs { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .qr-tabs button { font-size: 13px; padding: 6px 14px; border-radius: 999px; border: 1px solid #D3D1C7; background: #FFFFFF; color: #5F5E5A; cursor: pointer; }
+  .qr-tabs button.sel { background: #C8102E; border-color: #C8102E; color: #FFFFFF; }
+  .qr-box { display: flex; justify-content: center; margin: 6px 0 10px; }
+  .qr-box svg { width: 260px; height: 260px; }
+  .qr-url { font-size: 12px; color: #5F5E5A; word-break: break-all; background: #F1EFE8; border-radius: 8px; padding: 8px; margin-bottom: 12px; }
+  .qr-actions { display: flex; gap: 8px; justify-content: center; }
+  .qr-actions button { font-size: 13px; padding: 8px 14px; border-radius: 999px; border: 1px solid #D3D1C7; background: #FFFFFF; color: #2C2C2A; cursor: pointer; }
+  @media print {
+    body * { visibility: hidden; }
+    #qr-overlay, #qr-overlay * { visibility: visible; }
+    #qr-overlay { position: absolute; inset: 0; background: #FFFFFF; }
+    .qr-tabs, .qr-actions { display: none !important; }
+    .qr-card { box-shadow: none; }
+  }
+  .roster { background: #FFFFFF; border-radius: 16px; padding: 14px 18px; margin-bottom: 18px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+  .roster-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 14px; }
+  .roster-top input { width: 70px; padding: 6px 8px; border-radius: 8px; border: 1px solid #D3D1C7; font-size: 15px; text-align: center; }
+  .roster-count { font-weight: 700; font-size: 16px; }
+  .roster-missing { color: #993C1D; font-weight: 600; }
+  .roster-ok { color: #0F6E56; font-weight: 600; }
+  .roster-warn { color: #854F0B; font-size: 13px; }
+  .no-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .no-chip { min-width: 38px; padding: 6px 4px; border-radius: 8px; text-align: center; font-size: 14px; font-weight: 700; background: #EDEBE3; color: #B4B2A9; }
+  .no-chip.in { background: #E1F5EE; color: #0F6E56; }
+  .no-chip.dup { background: #FAEEDA; color: #854F0B; }
+  .no-chip { cursor: pointer; user-select: none; border: 1px solid transparent; }
+  .no-chip.absent { background: #FFFFFF; color: #993C1D; border: 1px dashed #D85A30; text-decoration: line-through; }
+  .no-chip small { display: block; font-size: 9px; font-weight: 600; text-decoration: none; }
+  .roster-hint { font-size: 12px; color: #888780; margin-top: 8px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .roster-hint button { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid #D3D1C7; background: #FFFFFF; color: #5F5E5A; cursor: pointer; }
+  .no-badge.teacher { background: #7F77DD; }
+  .rm-btn { position: absolute; bottom: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #E9B9A8; background: #FFFFFF; color: #993C1D; font-size: 13px; line-height: 1; cursor: pointer; opacity: 0.55; }
+  .rm-btn:hover { opacity: 1; background: #FAECE7; }
+  .card.teacher-card { border: 2px solid #CECBF6; }
+  .no-badge { position: absolute; top: 8px; right: 10px; background: #C8102E; color: #FFFFFF; font-size: 14px; font-weight: 700; border-radius: 999px; padding: 2px 10px; }
+  .room-change { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid #D3D1C7; background: #FFFFFF; color: #5F5E5A; cursor: pointer; }
+  .t-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin: 6px 0 14px; }
+  .ranking-row { position: relative; }
+  .ranking-no { font-size: 13px; font-weight: 700; color: #FFFFFF; background: #C8102E; border-radius: 999px; padding: 2px 9px; }
+  .ranking-no.teacher { background: #7F77DD; }
+  .rm-btn2 { margin-left: auto; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #E9B9A8; background: #FFFFFF; color: #993C1D; font-size: 13px; line-height: 1; cursor: pointer; opacity: 0.55; }
+  .rm-btn2:hover { opacity: 1; }
+
+  /* ---- Christmas theme ---- */
+  body { background: #EDF7F0 !important; }
+  .title { background: #0F3B26; color: #FFD966 !important; border-radius: 16px; padding: 10px 12px; letter-spacing: 1px; }
+  .round-card .round-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+  .round-card .round-label { font-size: 22px; font-weight: 700; color: #8E0B20; }
+  .round-card .round-goal { font-size: 14px; color: #5F5E5A; font-weight: 600; }
+  .lesson-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .lesson-timer { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; color: #0F3B26; }
+  .lesson-btn { font-size: 12px; padding: 6px 12px; border-radius: 999px; border: 1px solid #D3D1C7; background: #FFFFFF; color: #5F5E5A; cursor: pointer; }
+  .lesson-bar { height: 8px; border-radius: 999px; background: #E6F3EA; overflow: hidden; margin-bottom: 10px; }
+  .lesson-bar > i { display: block; height: 100%; width: 0; background: #C8102E; }
+  .lesson-plan { list-style: none; padding: 0; margin: 0 0 12px; font-size: 13px; color: #5F5E5A; }
+  .lesson-plan li { padding: 5px 10px; border-radius: 8px; display: flex; justify-content: space-between; gap: 8px; }
+  .lesson-plan li.cur { background: #FFF0F0; color: #8E0B20; font-weight: 700; }
+  .lesson-plan li.done { color: #B4B2A9; text-decoration: line-through; }
+  .nextround-btn { width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 999px; border: none; background: #0F3B26; color: #FFD966; cursor: pointer; }
+  .practice-card summary { font-weight: 700; cursor: pointer; font-size: 15px; }
+  .practice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin-top: 12px; }
+  .practice-chip { background: #EDF7F0; border: none; border-radius: 12px; padding: 8px 4px; text-align: center; cursor: pointer; font-family: inherit; }
+  .practice-chip .pe { font-size: 26px; line-height: 1.2; }
+  .practice-chip .pw { font-size: 13px; font-weight: 700; color: #2C2C2A; }
+  .practice-chip .pj { font-size: 10px; color: #888780; }
+  .ranking-total { font-size: 13px; font-weight: 700; color: #8E0B20; background: #FFF0F0; border-radius: 999px; padding: 3px 10px; }
+</style>
+<script src="/qrcode.js"></script>
+</head>
+<body>
+<div id="room-overlay" class="room-overlay">
+  <div class="room-card">
+    <div class="room-title">クラスをえらんでください</div>
+    <div class="room-sub">学校コードは、ほかの学校とデータが混ざらないようにするためのものです（半角英数字・空欄でもOK）</div>
+    <input type="text" id="school-input" class="room-input" placeholder="学校コード（例: hiiragi）" autocomplete="off">
+    <div class="t-gc-name">学年</div>
+    <div id="t-grade" class="t-gc"></div>
+    <div class="t-gc-name">組</div>
+    <div id="t-class" class="t-gc"></div>
+    <div id="room-preview" class="room-preview"></div>
+    <button id="room-code-btn" class="room-start-btn">はじめる</button>
+  </div>
+</div>
+<div id="qr-overlay" class="room-overlay" style="display:none;">
+  <div class="room-card qr-card">
+    <div class="room-title">生徒用QRコード</div>
+    <div class="qr-tabs">
+      <button id="qr-tab-common" type="button">全クラス共通</button>
+      <button id="qr-tab-class" type="button">このクラス専用</button>
+    </div>
+    <div id="qr-desc" class="room-sub"></div>
+    <div id="qr-box" class="qr-box"></div>
+    <div id="qr-url" class="qr-url"></div>
+    <div class="qr-actions">
+      <button id="qr-copy" type="button">URLをコピー</button>
+      <button id="qr-print" type="button">印刷</button>
+      <button id="qr-close" type="button">とじる</button>
+    </div>
+  </div>
+</div>
+<div class="app">
+  <div class="title">🎄 クリスマスビンゴ よみあげ（先生用）</div>
+  <div class="room-tag" id="room-tag"></div>
+  <div class="t-actions">
+    <button id="room-change-btn" class="room-change">クラスを変える</button>
+    <button id="url-btn" class="room-change">🔳 生徒用QRコード</button>
+    <button id="tv-btn" class="room-change">📺 TV画面を開く</button>
+    <button class="room-change" type="button" onclick="window.open('/christmas-words', '_blank')">📖 単語れんしゅう（大きく映す）</button>
+  </div>
+  <div class="roster">
+    <div class="roster-top">
+      <label>クラスの人数 <input type="number" id="class-size" min="1" max="99" placeholder="例: 30"> 人</label>
+      <span id="roster-count" class="roster-count"></span>
+      <span id="roster-msg"></span>
+    </div>
+    <div id="no-grid" class="no-grid"></div>
+    <div class="roster-hint">番号をタップすると「欠席」にできます（もう一度タップで もどす）<button id="absent-clear">欠席をすべて解除</button></div>
+  </div>
+
+  <div class="card round-card">
+    <div class="round-head">
+      <span class="round-label" id="round-label">ラウンド 1 / 2</span>
+      <span class="round-goal" id="round-goal"></span>
+    </div>
+    <div class="lesson-row">
+      <span class="lesson-timer" id="lesson-timer">00:00</span>
+      <span style="font-size:12px;color:#888780;">/ 20:00</span>
+      <button class="lesson-btn" id="lesson-start" type="button">▶ 授業スタート</button>
+      <button class="lesson-btn" id="lesson-reset" type="button">タイマーを戻す</button>
+    </div>
+    <div class="lesson-bar"><i id="lesson-bar-fill"></i></div>
+    <ul class="lesson-plan" id="lesson-plan"></ul>
+    <button class="nextround-btn" id="nextround-btn" onclick="nextRound()">次のラウンドへ ▶</button>
+    <div class="size-hint" style="margin-top:8px;">ポイント＝ライン数＋はやくビンゴした3人にボーナス(3・2・1点)。ラウンドが変わると生徒は新しいカードを作ります。</div>
+  </div>
+
+  <details class="card practice-card" id="practice-card">
+    <summary>🔊 単語れんしゅう（はじめの3分：タップで発音）</summary>
+    <div class="practice-grid" id="practice-grid"></div>
+  </details>
+
+  <div class="card">
+    <div class="size-hint">マスの数（生徒の画面にも反映されます）</div>
+    <div class="size-row">
+      <button class="size-btn" data-size="3" onclick="chooseSize(3)">3×3</button>
+      <button class="size-btn" data-size="4" onclick="chooseSize(4)">4×4</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="current-word-box" id="current-word-box">
+      <div class="current-word-empty">「つぎの単語」を押してスタート</div>
+    </div>
+    <button class="next-btn" id="next-btn" onclick="callNext()">つぎの単語</button>
+    <div class="progress-text" id="progress-text"></div>
+  </div>
+
+  <div class="card">
+    <div class="history-title">ランキング（はやくビンゴ順・ライン数）</div>
+    <div id="ranking-list"><span class="ranking-empty">まだ登録した生徒がいません</span></div>
+  </div>
+
+  <div class="card">
+    <div class="history-title">よみあげた単語</div>
+    <div class="history-list" id="history-list"><span class="history-empty">まだありません</span></div>
+  </div>
+
+  <div class="footer-row">
+    <button class="reset-btn" onclick="resetBingo()">さいしょから やりなおす</button>
+  </div>
+</div>
+
+<script src="/emoji/emo.js"></script>
+<script>
+/* クリスマスビンゴは通常のビンゴと部屋を分けるため、API の room に xm- を付ける */
+(function(){
+  var _f = window.fetch;
+  function pre(r){ r = String(r); return r.indexOf("xm-") === 0 ? r : "xm-" + r; }
+  window.fetch = function(u, o){
+    try{
+      if(typeof u === "string" && u.indexOf("/api/bingo/") === 0){
+        u = u.replace(/([?&]room=)([^&]*)/, function(m, a, b){ return a + encodeURIComponent(pre(decodeURIComponent(b))); });
+        if(o && typeof o.body === "string"){
+          var j = JSON.parse(o.body);
+          if(j && typeof j.room === "string"){ j.room = pre(j.room); o = Object.assign({}, o, { body: JSON.stringify(j) }); }
+        }
+      }
+    }catch(e){}
+    return _f.call(this, u, o);
+  };
+})();
+</script>
+<script>
+var items = [
+  {en:"Santa", ja:"サンタさん", emoji:"🎅", category:"christmas"},
+  {en:"reindeer", ja:"トナカイ", emoji:"🦌", category:"christmas"},
+  {en:"tree", ja:"クリスマスツリー", emoji:"🎄", category:"christmas"},
+  {en:"present", ja:"プレゼント", emoji:"🎁", category:"christmas"},
+  {en:"snowman", ja:"ゆきだるま", emoji:"⛄", category:"christmas"},
+  {en:"bell", ja:"すず", emoji:"🔔", category:"christmas"},
+  {en:"star", ja:"ほし", emoji:"⭐", category:"christmas"},
+  {en:"cake", ja:"ケーキ", emoji:"🎂", category:"christmas"},
+  {en:"snow", ja:"ゆき", emoji:"❄️", category:"christmas"},
+  {en:"sleigh", ja:"そり", emoji:"🛷", category:"christmas"},
+  {en:"angel", ja:"てんし", emoji:"👼", category:"christmas"},
+  {en:"elf", ja:"ようせい", emoji:"🧝", category:"christmas"},
+  {en:"candle", ja:"ろうそく", emoji:"🕯️", category:"christmas"},
+  {en:"cookie", ja:"クッキー", emoji:"🍪", category:"christmas"},
+  {en:"chicken", ja:"チキン", emoji:"🍗", category:"christmas"},
+  {en:"stocking", ja:"くつした", emoji:"🧦", category:"christmas"},
+  {en:"gloves", ja:"てぶくろ", emoji:"🧤", category:"christmas"},
+  {en:"scarf", ja:"マフラー", emoji:"🧣", category:"christmas"},
+  {en:"letter", ja:"てがみ", emoji:"✉️", category:"christmas"},
+  {en:"house", ja:"いえ", emoji:"🏠", category:"christmas"},
+  {en:"milk", ja:"ミルク", emoji:"🥛", category:"christmas"},
+  {en:"penguin", ja:"ペンギン", emoji:"🐧", category:"christmas"},
+  {en:"bear", ja:"くま", emoji:"🐻", category:"christmas"},
+  {en:"heart", ja:"ハート", emoji:"❤️", category:"christmas"}
+];
+
+var ROOM_KEY = "xmbingo_teacher_room";
+var currentRoom = "";
+var currentSize = 3;
+var calledWords = [];
+var currentRound = 1;
+var ROUND_PLAN = [
+  { size: 3, goal: "1ライン" },
+  { size: 4, goal: "2ライン" }
+];
+function roundInfo(r){ return ROUND_PLAN[Math.min(Math.max(r, 1), ROUND_PLAN.length) - 1]; }
+function roundText(r){
+  var i = roundInfo(r);
+  return "ラウンド " + r + (r <= ROUND_PLAN.length ? " / " + ROUND_PLAN.length : "（ボーナス）") + "　ゴール: " + i.goal + "（" + i.size + "×" + i.size + "）";
+}
+var LESSON_TOTAL = 20;
+var LESSON_PLAN = [
+  { from: 0,  to: 3,  label: "導入・単語れんしゅう" },
+  { from: 3,  to: 10, label: "ラウンド1（3×3・1ライン）" },
+  { from: 10, to: 18, label: "ラウンド2（4×4・2ライン）" },
+  { from: 18, to: 20, label: "けっか発表" }
+];
+function lessonKey(){ return "xmbingo_lesson_start_" + currentRoom; }
+function getLessonStart(){ try{ return parseInt(localStorage.getItem(lessonKey()) || "0", 10) || 0; }catch(e){ return 0; } }
+function setLessonStart(v){ try{ if(v) localStorage.setItem(lessonKey(), String(v)); else localStorage.removeItem(lessonKey()); }catch(e){} }
+function renderLesson(){
+  var start = getLessonStart();
+  var sec = start ? Math.max(0, Math.floor((Date.now() - start) / 1000)) : 0;
+  var min = sec / 60;
+  var mm = Math.floor(sec / 60), ss = sec % 60;
+  document.getElementById("lesson-timer").textContent = (mm < 10 ? "0" : "") + mm + ":" + (ss < 10 ? "0" : "") + ss;
+  document.getElementById("lesson-bar-fill").style.width = Math.min(100, min / LESSON_TOTAL * 100) + "%";
+  document.getElementById("lesson-start").textContent = start ? "⏱ 計測中" : "▶ 授業スタート";
+  var html = "";
+  LESSON_PLAN.forEach(function(seg){
+    var cls = !start ? "" : (min >= seg.to ? "done" : (min >= seg.from ? "cur" : ""));
+    var remain = (start && cls === "cur") ? "（あと" + Math.max(1, Math.ceil(seg.to - min)) + "分）" : "";
+    html += '<li class="' + cls + '"><span>' + seg.label + remain + '</span><span>' + seg.from + "〜" + seg.to + "分</span></li>";
+  });
+  document.getElementById("lesson-plan").innerHTML = html;
+}
+function renderRound(){
+  document.getElementById("round-label").textContent = "ラウンド " + currentRound + (currentRound <= ROUND_PLAN.length ? " / " + ROUND_PLAN.length : "（ボーナス）");
+  var i = roundInfo(currentRound);
+  document.getElementById("round-goal").textContent = "ゴール: " + i.goal + "（" + i.size + "×" + i.size + "）";
+  var nx = roundInfo(currentRound + 1);
+  document.getElementById("nextround-btn").textContent = currentRound < ROUND_PLAN.length
+    ? "ラウンド" + (currentRound + 1) + "へ ▶（" + nx.size + "×" + nx.size + "・" + nx.goal + "）"
+    : "ボーナスラウンドへ ▶（" + nx.size + "×" + nx.size + "）";
+}
+function nextRound(){
+  var next = currentRound + 1, i = roundInfo(next);
+  if(!confirm("ラウンド" + currentRound + "をおわります。ポイントを集計して、ラウンド" + next + "（" + i.size + "×" + i.size + "）にすすみます。生徒は あたらしいカードを作ります。よろしいですか？")) return;
+  fetch("/api/bingo/newround", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ room: currentRoom, size: i.size })
+  }).then(function(r){ return r.json(); })
+    .then(function(){ fetchState(); });
+}
+window.nextRound = nextRound;
+function buildPractice(){
+  var g = document.getElementById("practice-grid");
+  g.innerHTML = "";
+  items.forEach(function(it){
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "practice-chip";
+    b.innerHTML = '<div class="pe">' + emo(it.emoji) + '</div><div class="pw">' + it.en + '</div><div class="pj">' + it.ja + '</div>';
+    b.onclick = function(){ speak(it.en); };
+    g.appendChild(b);
+  });
+}
+
+
+function getRoomFromUrl(){
+  var m = location.search.match(/[?&]room=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+
+function findItem(en){
+  for(var i = 0; i < items.length; i++){ if(items[i].en === en) return items[i]; }
+  return null;
+}
+
+function speak(text){
+  if(!("speechSynthesis" in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+
+function iconHtml(it, size){
+  if(it && it.emoji) return '<span style="font-size:' + Math.round(size * 1.25) + 'px;line-height:1.1;">' + emo(it.emoji) + '</span>';
+  if(!it) return "";
+  return it.swatch
+    ? '<span style="display:inline-block;width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + it.swatch + ';border:1px solid #D3D1C7;"></span>'
+    : '<i class="ti ' + it.icon + '" style="font-size:' + size + 'px;color:#C8102E;"></i>';
+}
+
+function updateSizeButtons(){
+  document.querySelectorAll(".size-btn").forEach(function(b){
+    b.classList.toggle("active", Number(b.dataset.size) === currentSize);
+  });
+}
+
+function renderCurrentWord(){
+  var box = document.getElementById("current-word-box");
+  if(calledWords.length === 0){
+    box.innerHTML = '<div class="current-word-empty">「つぎの単語」を押してスタート</div>';
+    return;
+  }
+  var last = calledWords[calledWords.length - 1];
+  var it = findItem(last);
+  box.innerHTML =
+    '<div class="current-word-icon">' + iconHtml(it, 44) + '</div>' +
+    '<div class="current-word-en">' + last + ' <button class="speak-btn" onclick="speak(\'' + last + '\')">🔊</button></div>' +
+    '<div class="current-word-ja">' + (it ? it.ja : "") + '</div>';
+}
+
+function renderHistory(){
+  var list = document.getElementById("history-list");
+  if(calledWords.length === 0){
+    list.innerHTML = '<span class="history-empty">まだありません</span>';
+    return;
+  }
+  list.innerHTML = calledWords.slice().reverse().map(function(w, i){
+    var it = findItem(w);
+    return '<span class="history-chip">' + iconHtml(it, 16) + w + '</span>';
+  }).join("");
+}
+
+function renderProgress(){
+  document.getElementById("progress-text").textContent = calledWords.length + " / " + items.length + " 単語よみあげ済み";
+}
+
+var CLASS_SIZE_KEY = "xmbingo_class_size";
+var lastStudents = [];
+
+function absentKey(){ return "xmbingo_absent_" + currentRoom; }
+function getAbsent(){
+  try{ return JSON.parse(localStorage.getItem(absentKey()) || "[]"); }catch(e){ return []; }
+}
+function setAbsent(list){
+  try{ localStorage.setItem(absentKey(), JSON.stringify(list)); }catch(e){}
+}
+function toggleAbsent(n){
+  var list = getAbsent();
+  var i = list.indexOf(n);
+  if(i >= 0) list.splice(i, 1); else list.push(n);
+  setAbsent(list);
+  renderRoster(lastStudents);
+}
+function clearAbsent(){ setAbsent([]); }
+
+function renderRoster(students){
+  lastStudents = students;
+  var size = parseInt(document.getElementById("class-size").value, 10) || 0;
+  var counts = {};
+  var noNumber = 0, teachers = 0;
+  students.forEach(function(s){
+    if(s.role === "teacher") teachers++;
+    else if(s.no) counts[s.no] = (counts[s.no] || 0) + 1;
+    else noNumber++;
+  });
+  var absent = getAbsent();
+  var grid = document.getElementById("no-grid");
+  var msg = document.getElementById("roster-msg");
+  grid.innerHTML = "";
+  var teacherText = teachers ? ' <span class="roster-warn">／ 先生 ' + teachers + '人</span>' : '';
+  if(!size){
+    document.getElementById("roster-count").textContent = "ログイン " + (students.length - teachers) + "人";
+    msg.innerHTML = '<span class="roster-warn">クラスの人数を入れると、まだログインしていない番号が わかります</span>' + teacherText;
+    return;
+  }
+  var missing = [], dups = [], loggedIn = 0, absentCount = 0;
+  for(var n = 1; n <= size; n++){
+    var c = counts[n] || 0;
+    var isAbsent = !c && absent.indexOf(n) >= 0;
+    if(c) loggedIn++;
+    else if(isAbsent) absentCount++;
+    else missing.push(n);
+    if(c > 1) dups.push(n);
+    var chip = document.createElement("div");
+    chip.className = "no-chip" + (c > 1 ? " dup" : (c ? " in" : (isAbsent ? " absent" : "")));
+    chip.innerHTML = n + (isAbsent ? "<small>欠席</small>" : "");
+    chip.title = c ? "ログイン済み" : (isAbsent ? "欠席（タップで もどす）" : "タップで 欠席にする");
+    (function(num, logged){
+      chip.onclick = function(){ if(!logged) toggleAbsent(num); };
+    })(n, !!c);
+    grid.appendChild(chip);
+  }
+  var expected = size - absentCount;
+  document.getElementById("roster-count").textContent = "ログイン " + loggedIn + " / " + expected + "人" + (absentCount ? "（欠席 " + absentCount + "人）" : "");
+  var html = missing.length
+    ? '<span class="roster-missing">まだ: ' + missing.map(function(n){ return n + "番"; }).join("、") + '</span>'
+    : '<span class="roster-ok">✅ 全員ログインしました</span>';
+  if(dups.length) html += ' <span class="roster-warn">／ 番号がかぶっています: ' + dups.map(function(n){ return n + "番"; }).join("、") + '</span>';
+  if(noNumber) html += ' <span class="roster-warn">／ 番号なし ' + noNumber + '人</span>';
+  html += teacherText;
+  msg.innerHTML = html;
+}
+document.getElementById("absent-clear").onclick = function(){
+  clearAbsent();
+  renderRoster(lastStudents);
+};
+document.getElementById("class-size").addEventListener("input", function(){
+  try{ localStorage.setItem(CLASS_SIZE_KEY, this.value); }catch(e){}
+  renderRoster(lastStudents);
+});
+try{ document.getElementById("class-size").value = localStorage.getItem(CLASS_SIZE_KEY) || ""; }catch(e){}
+
+var photoCache = {};
+function photoSrc(s){
+  if(!s.photo) return null;
+  var c = photoCache[s.id];
+  if(c && c !== "loading") return c;
+  if(!c){
+    photoCache[s.id] = "loading";
+    fetch(s.photo).then(function(r){ if(!r.ok) throw new Error("x"); return r.blob(); })
+      .then(function(b){ photoCache[s.id] = URL.createObjectURL(b); })
+      .catch(function(){ delete photoCache[s.id]; });
+  }
+  return null;
+}
+function renderRanking(students){
+  var list = document.getElementById("ranking-list");
+  if(!students || students.length === 0){
+    list.innerHTML = '<span class="ranking-empty">まだ登録した生徒がいません</span>';
+    return;
+  }
+  list.innerHTML = students.map(function(s){
+    var ph = photoSrc(s);
+    var photoHtml = ph
+      ? '<img class="ranking-photo" src="' + ph + '">'
+      : '<span class="ranking-photo ranking-photo-placeholder">🙂</span>';
+    var bingoBadge = s.bingoAt ? '<span class="ranking-bingo-badge">🎉 BINGO</span>' : "";
+    return '<div class="ranking-row">' +
+      '<span class="ranking-rank">' + s.rank + '</span>' +
+      photoHtml +
+      (s.role === "teacher" ? '<span class="ranking-no teacher">先生</span>' : (s.no ? '<span class="ranking-no">' + s.no + '番</span>' : '')) +
+      '<span class="ranking-lines">🎯 ' + s.lineCount + '本</span>' +
+      '<span class="ranking-total">ごうけい ' + ((s.score || 0) + (s.lineCount || 0)) + '点</span>' +
+      bingoBadge +
+      '<button class="rm-btn2" data-id="' + s.id + '" title="この表示を消す">×</button>' +
+      '</div>';
+  }).join("");
+}
+
+function applyState(d){
+  currentSize = d.size || 3;
+  calledWords = d.calledWords || [];
+  if(typeof d.round === "number"){ currentRound = d.round; renderRound(); }
+  updateSizeButtons();
+  renderCurrentWord();
+  renderHistory();
+  renderProgress();
+  if(d.students){ renderRanking(d.students); renderRoster(d.students); }
+  var nextBtn = document.getElementById("next-btn");
+  nextBtn.disabled = calledWords.length >= items.length;
+  nextBtn.textContent = nextBtn.disabled ? "ぜんぶよみあげました" : "つぎの単語";
+}
+
+function fetchState(){
+  fetch("/api/bingo/state?room=" + encodeURIComponent(currentRoom))
+    .then(function(r){ return r.json(); })
+    .then(applyState)
+    .catch(function(){});
+}
+
+function callNext(){
+  var pool = items.map(function(it){ return it.en; });
+  fetch("/api/bingo/call", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ room: currentRoom, pool: pool })
+  }).then(function(r){ return r.json(); })
+    .then(function(d){
+      applyState(d);
+      if(d.word) speak(d.word);
+      if(d.done) alert("ぜんぶの単語をよみあげました！");
+    });
+}
+
+function chooseSize(size){
+  if(calledWords.length > 0){
+    if(!confirm("マスの数を変えると、よみあげた単語の記録がリセットされます。よろしいですか？")) return;
+  }
+  fetch("/api/bingo/size", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ room: currentRoom, size: size })
+  }).then(function(r){ return r.json(); })
+    .then(function(){ fetchState(); });
+}
+window.chooseSize = chooseSize;
+window.callNext = callNext;
+window.speak = speak;
+
+function resetBingo(){
+  if(!confirm("よみあげた単語の記録と、生徒の登録をぜんぶリセットしますか？（生徒の画面は登録画面にもどります）")) return;
+  clearAbsent();
+  fetch("/api/bingo/reset", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ room: currentRoom })
+  }).then(function(r){ return r.json(); })
+    .then(function(){ fetchState(); });
+}
+window.resetBingo = resetBingo;
+
+function startWithRoom(room){
+  currentRoom = room;
+  localStorage.setItem(ROOM_KEY, room);
+  var url = new URL(location.href);
+  url.searchParams.set("room", room);
+  history.replaceState(null, "", url.toString());
+  document.getElementById("room-tag").textContent = "教室コード: " + room;
+  document.getElementById("room-overlay").style.display = "none";
+  fetchState();
+}
+
+function sanitizeSchool(v){ return String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16); }
+function makeRoom(school, g, c){ return (school ? school + "-" : "") + g + "-" + c; }
+var SCHOOL_KEY = "xmbingo_school";
+var tGrade = 0, tClass = 0;
+function parseRoom(room){
+  var m = String(room || "").match(/^(?:([a-z0-9]+)-)?([1-6])-([1-8])$/);
+  return m ? { school: m[1] || "", g: parseInt(m[2], 10), c: parseInt(m[3], 10) } : null;
+}
+function currentSchool(){ return sanitizeSchool(document.getElementById("school-input").value); }
+function renderTGC(){
+  function build(id, max, onPick){
+    var box = document.getElementById(id);
+    if(!box.children.length){
+      for(var n = 1; n <= max; n++){
+        (function(num){
+          var b = document.createElement("button");
+          b.type = "button";
+          b.textContent = num;
+          b.onclick = function(){ onPick(num); renderTGC(); };
+          box.appendChild(b);
+        })(n);
+      }
+    }
+    return box;
+  }
+  var g = build("t-grade", 6, function(n){ tGrade = n; });
+  var c = build("t-class", 8, function(n){ tClass = n; });
+  Array.prototype.forEach.call(g.children, function(b){ b.className = parseInt(b.textContent, 10) === tGrade ? "sel" : ""; });
+  Array.prototype.forEach.call(c.children, function(b){ b.className = parseInt(b.textContent, 10) === tClass ? "sel" : ""; });
+  document.getElementById("room-preview").textContent = (tGrade && tClass)
+    ? tGrade + "年" + tClass + "組（教室コード: " + makeRoom(currentSchool(), tGrade, tClass) + "）"
+    : "学年と組をえらんでください";
+}
+function showRoomOverlay(prefill){
+  var p = parseRoom(prefill);
+  var school = p ? p.school : "";
+  if(!p){ try{ school = localStorage.getItem(SCHOOL_KEY) || ""; }catch(e){} }
+  document.getElementById("school-input").value = school;
+  tGrade = p ? p.g : 0;
+  tClass = p ? p.c : 0;
+  renderTGC();
+  document.getElementById("room-overlay").style.display = "flex";
+}
+document.getElementById("school-input").oninput = renderTGC;
+document.getElementById("room-code-btn").onclick = function(){
+  if(!tGrade || !tClass){ alert("学年と組をえらんでください"); return; }
+  var school = currentSchool();
+  try{ localStorage.setItem(SCHOOL_KEY, school); }catch(e){}
+  startWithRoom(makeRoom(school, tGrade, tClass));
+};
+document.getElementById("room-change-btn").onclick = function(){
+  showRoomOverlay(currentRoom);
+};
+document.getElementById("tv-btn").onclick = function(){
+  window.open("/christmas-bingo-tv?room=" + encodeURIComponent(currentRoom), "_blank");
+};
+var qrMode = "common";
+function qrUrl(){
+  var p = parseRoom(currentRoom);
+  var school = p ? p.school : "";
+  return qrMode === "common"
+    ? location.origin + "/christmas-bingo" + (school ? "?school=" + school : "")
+    : location.origin + "/christmas-bingo?room=" + encodeURIComponent(currentRoom);
+}
+function renderQR(){
+  var p = parseRoom(currentRoom);
+  var school = p ? p.school : "";
+  var url = qrUrl();
+  document.getElementById("qr-tab-common").className = qrMode === "common" ? "sel" : "";
+  document.getElementById("qr-tab-class").className = qrMode === "class" ? "sel" : "";
+  document.getElementById("qr-desc").textContent = qrMode === "common"
+    ? "全クラス共通のプリント用です。生徒は学年・組・番号をえらびます。" + (school ? "（学校コード「" + school + "」入り）" : "（学校コードなし）")
+    : (p ? p.g + "年" + p.c + "組" : currentRoom) + " 専用です。生徒は学年・組をえらばずに入れます（番号をえらぶだけ）。TVに映して読み取らせるときに便利です。";
+  var box = document.getElementById("qr-box");
+  if(typeof qrcode !== "function"){
+    box.textContent = "QRコードを作れませんでした（ページを読みこみ直してください）";
+  } else {
+    var qr = qrcode(0, "M");
+    qr.addData(url);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2 });
+  }
+  document.getElementById("qr-url").textContent = url;
+  document.getElementById("qr-copy").textContent = "URLをコピー";
+}
+document.getElementById("url-btn").onclick = function(){
+  qrMode = "common";
+  renderQR();
+  document.getElementById("qr-overlay").style.display = "flex";
+};
+document.getElementById("qr-tab-common").onclick = function(){ qrMode = "common"; renderQR(); };
+document.getElementById("qr-tab-class").onclick = function(){ qrMode = "class"; renderQR(); };
+document.getElementById("qr-close").onclick = function(){ document.getElementById("qr-overlay").style.display = "none"; };
+document.getElementById("qr-print").onclick = function(){ window.print(); };
+document.getElementById("qr-copy").onclick = function(){
+  var url = qrUrl();
+  var btn = this;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(url).then(function(){ btn.textContent = "コピーしました"; }, function(){ prompt("このURLをコピーしてください", url); });
+  } else {
+    prompt("このURLをコピーしてください", url);
+  }
+};
+
+document.getElementById("ranking-list").addEventListener("click", function(e){
+  var btn = e.target.closest ? e.target.closest(".rm-btn2") : null;
+  if(!btn) return;
+  if(!confirm("この表示を消しますか？\n（まちがえて2つ出ているときなどに使います。その端末は登録画面にもどります）")) return;
+  fetch("/api/bingo/remove", {
+    method: "POST",
+    headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ room: currentRoom, id: btn.getAttribute("data-id") })
+  }).then(function(){ fetchState(); }).catch(function(){});
+});
+
+(function boot(){
+  var urlRoom = getRoomFromUrl();
+  var savedRoom = localStorage.getItem(ROOM_KEY) || "";
+  if(urlRoom){
+    startWithRoom(urlRoom);
+  } else if(savedRoom){
+    startWithRoom(savedRoom);
+  } else {
+    showRoomOverlay("");
+  }
+})();
+setInterval(function(){ if(currentRoom) fetchState(); }, 3000);
+buildPractice();
+renderRound();
+renderLesson();
+setInterval(renderLesson, 1000);
+document.getElementById("lesson-start").onclick = function(){
+  if(getLessonStart()) return;
+  setLessonStart(Date.now());
+  renderLesson();
+};
+document.getElementById("lesson-reset").onclick = function(){
+  if(!confirm("授業タイマーを 00:00 にもどします。よろしいですか？")) return;
+  setLessonStart(0);
+  renderLesson();
+};
+</script>
+<!-- ことばチェック（発音と意味をたしかめる） -->
+<style>
+  #wc-fab { position: fixed; right: 12px; bottom: 14px; z-index: 150; border: none; border-radius: 999px; padding: 12px 16px; font-size: 15px; font-weight: 800; background: #0F3B26; color: #FFD966; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
+  #wc-overlay { position: fixed; inset: 0; z-index: 450; background: rgba(15,59,38,.7); display: none; align-items: flex-end; justify-content: center; }
+  #wc-sheet { background: #EDF7F0; width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 16px 14px 22px; }
+  #wc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 800; color: #0F3B26; font-size: 16px; }
+  #wc-close { border: none; background: #FFFFFF; border-radius: 999px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
+  #wc-big { background: #0F3B26; color: #FFD966; border-radius: 16px; text-align: center; padding: 12px 8px; margin-bottom: 10px; min-height: 92px; }
+  #wc-big .be { font-size: 42px; line-height: 1.1; } #wc-big .bw { font-size: 26px; font-weight: 800; } #wc-big .bj { font-size: 17px; color: #DDF0E3; }
+  #wc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .wc-chip { background: #FFFFFF; border: 2px solid #BFE3CC; border-radius: 12px; padding: 7px 2px 5px; text-align: center; cursor: pointer; font-family: inherit; }
+  .wc-chip.sel { border-color: #C8102E; background: #FFF0F0; }
+  .wc-chip .ce { font-size: 28px; line-height: 1.15; } .wc-chip .cw { font-size: 11px; font-weight: 700; color: #2C2C2A; } .wc-chip .cj { font-size: 9px; color: #888780; }
+
+  /* ===== トレカ風（たて長・5:7）===== */
+  .hcard, .slot, .wcard, .wc-chip, .g-face.g-front {
+    display: flex; flex-direction: column; aspect-ratio: 5 / 7; padding: 4px 4px 5px; box-sizing: border-box;
+    background: linear-gradient(170deg, #1E6B45 0%, #134A30 100%); border: 3px solid #BFE3CC; border-radius: 12px;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 2px 6px rgba(15,59,38,.25); text-align: center; position: relative; min-height: 0;
+  }
+  .hcard .he, .slot .se, .wcard .we, .wc-chip .ce, .g-front .ge {
+    flex: 1 1 auto; display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1;
+    background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, #EAF6EE 70%, #C9E6D3 100%); border-radius: 8px; border: 2px solid rgba(15,59,38,.35);
+    filter: none; opacity: 1; margin: 0;
+  }
+  .hcard .hw, .slot .sw, .wcard .ww, .wc-chip .cw, .g-front .gw {
+    margin-top: 4px; padding: 2px 0; border-radius: 6px; background: #0F3B26; color: #FFD966; font-size: 11px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hcard .hj, .slot .sj, .wcard .wj, .wc-chip .cj, .g-front .gj { margin-top: 2px; font-size: 9px; color: #DDF0E3; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hand-row .hcard { width: 84px; }
+  .hand-row.many .hcard { width: auto; }
+  .g-card { width: 92px; height: auto; aspect-ratio: 5 / 7; }
+  .g-face { border-radius: 12px; }
+  .g-face.g-front .ge { font-size: 38px; } .g-front .gw { font-size: 12px; }
+  .g-face.g-back { border-width: 3px; }
+  /* まだ手に入れていないカード */
+  .slot:not(.got) { background: linear-gradient(170deg, #8C8A9A 0%, #5E5C6B 100%); border-color: #B4B2A9; box-shadow: none; }
+  .slot:not(.got) .se { background: #4A4858; border-color: rgba(255,255,255,.2); filter: grayscale(1) brightness(0); opacity: .75; }
+  .slot:not(.got) .sw { background: #3A3846; color: #B4B2A9; }
+  .slot:not(.got) .sj { color: #D3D1C7; }
+  .slot.got { background: linear-gradient(170deg, #1E6B45 0%, #134A30 100%); border-color: #FFD966; }
+  .slot.got .sw { background: #0F3B26; color: #FFD966; } .slot.got .sj { color: #DDF0E3; }
+  /* ★レア：金のふち */
+  .hcard.rare, .slot.rare.got, .wcard.rare, .g-card.rare .g-front, .wc-chip.rare {
+    border-color: #FFC83D; background: linear-gradient(135deg, #8A5A00 0%, #E8A400 30%, #FFE27A 50%, #E8A400 70%, #8A5A00 100%);
+  }
+  .hcard.rare .hw, .slot.rare.got .sw, .wcard.rare .ww, .g-card.rare .gw { background: #5A3A00; color: #FFE27A; }
+  .hcard.rare .hj, .slot.rare.got .sj, .g-card.rare .gj { color: #5A3A00; font-weight: 700; }
+  .slot.rare:not(.got) { border-style: solid; border-color: #C9A24A; }
+  .slot .star { top: 7px; right: 9px; font-size: 13px; z-index: 4; text-shadow: 0 0 4px #fff; }
+  .wcard.sel { outline: 3px solid #C8102E; outline-offset: 1px; background: linear-gradient(170deg, #C8102E 0%, #8A3F00 100%); }
+  .wcard.off { opacity: .35; }
+  .wc-chip.sel { outline: 3px solid #C8102E; outline-offset: 1px; }
+  .want-grid, .book-grid, #wc-grid { gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hcard, .slot, .wcard, .wc-chip { min-width: 0; }
+
+  .rtag { position: absolute; top: 5px; right: 5px; z-index: 6; padding: 1px 4px; border-radius: 4px; background: #D6002B; color: #FFFFFF; font-size: 8px; font-weight: 900; letter-spacing: .5px; line-height: 1.3; box-shadow: 0 0 0 1px #FFE27A, 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+  .slot .star { display: none; }
+  .g-front .rtag { font-size: 9px; top: 6px; right: 6px; }
+
+  /* イラストをカードの大きさに合わせて大きく */
+  .hcard, .slot, .wcard, .wc-chip, .g-face.g-front { container-type: inline-size; padding: 3px 3px 4px; }
+  .hcard .he, .slot .se, .wcard .we, .wc-chip .ce, .g-front .ge { font-size: 64cqw; line-height: 1; border-radius: 7px; }
+  .hcard .hw, .slot .sw, .wcard .ww, .wc-chip .cw, .g-front .gw { font-size: 13.5cqw; margin-top: 3px; padding: 1.5px 0; }
+  .hcard .hj, .slot .sj, .wcard .wj, .wc-chip .cj, .g-front .gj { font-size: 10.5cqw; margin-top: 1px; }
+  .rtag { font-size: 9.5cqw; top: 4px; right: 4px; padding: 1px 4px; }
+  .g-front .rtag { font-size: 9.5cqw; }
+  .wcard .we, .slot .se, .hcard .he { min-height: 0; }
+</style>
+<button id="wc-fab" type="button">🔊 ことば</button>
+<div id="wc-overlay"><div id="wc-sheet">
+  <div id="wc-head"><span>🔊 ことばチェック（タップで はつおん）</span><button id="wc-close" type="button">✕</button></div>
+  <div id="wc-big"><div class="bj">カードを タップすると、<br>はつおんと いみが わかるよ</div></div>
+  <div id="wc-grid"></div>
+  <a href="/christmas-words" target="_blank" style="display:block;text-align:center;margin-top:12px;padding:12px;border-radius:999px;background:#0F3B26;color:#FFD966;font-weight:800;text-decoration:none;">📖 たんご れんしゅうページを ひらく（おおきく表示）</a>
+</div></div>
+<script>
+(function(){
+  function words(){
+    if(window.XMC && XMC.sets && XMC.sets[3]) return XMC.sets[3].cards;
+    return (typeof items !== "undefined") ? items : [];
+  }
+  function say(t){
+    if(!("speechSynthesis" in window)) return;
+    try{ speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.85; speechSynthesis.speak(u); }catch(e){}
+  }
+  var grid = document.getElementById("wc-grid"), big = document.getElementById("wc-big");
+  function build(){
+    grid.innerHTML = "";
+    words().forEach(function(w){
+      var b = document.createElement("button"); b.type = "button"; b.className = "wc-chip";
+      b.className = "wc-chip";
+      b.innerHTML = '<div class="ce">' + emo(w.emoji) + '</div><div class="cw">' + w.en + '</div><div class="cj">' + w.ja + '</div>';
+      b.onclick = function(){
+        Array.prototype.forEach.call(grid.children, function(x){ x.classList.remove("sel"); });
+        b.classList.add("sel");
+        big.innerHTML = '<div class="be">' + emo(w.emoji) + '</div><div class="bw">' + w.en + '</div><div class="bj">＝ ' + w.ja + '</div>';
+        say(w.en);
+      };
+      grid.appendChild(b);
+    });
+  }
+  document.getElementById("wc-fab").onclick = function(){ build(); document.getElementById("wc-overlay").style.display = "flex"; };
+  function close(){ document.getElementById("wc-overlay").style.display = "none"; try{ speechSynthesis.cancel(); }catch(e){} }
+  document.getElementById("wc-close").onclick = close;
+  document.getElementById("wc-overlay").addEventListener("click", function(e){ if(e.target === this) close(); });
+})();
+</script>
+</body>
+</html>

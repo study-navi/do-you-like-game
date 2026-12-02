@@ -1022,6 +1022,267 @@ function hwcPublicState(room){
 
 
 /* ============================================================
+ * クリスマス カードあつめ（交換して「ずかん」をコンプリートするゲーム）
+ *   /christmas-card（生徒用）/christmas-card-teacher（先生用）/christmas-card-tv（TV用）
+ *   room -> { phase: 'waiting' | 'playing', stage: 1|2, handSize: 3|4|5, dealtAt }
+ *   生徒 -> { hand:[てふだ], book:[ずかん（いちど持ったカード）], stageDone:{ステージ: {at, ms, rank}} }
+ * ============================================================ */
+const XMC = require('./public/christmas-card-data.js');
+const XMC_ROOMS_FILE = path.join(__dirname, 'xmcard_rooms.json');
+const XMC_STUDENTS_FILE = path.join(__dirname, 'xmcard_students.json');
+let xmcRooms = {};
+let xmcStudents = {};
+function loadXmc(){
+  try{ xmcRooms = JSON.parse(fs.readFileSync(XMC_ROOMS_FILE, 'utf8')); }catch(e){ xmcRooms = {}; }
+  try{ xmcStudents = JSON.parse(fs.readFileSync(XMC_STUDENTS_FILE, 'utf8')); }catch(e){ xmcStudents = {}; }
+}
+function saveXmcRooms(){
+  try{ fs.writeFileSync(XMC_ROOMS_FILE, JSON.stringify(xmcRooms)); }catch(e){ console.error('保存に失敗しました:', e.message); }
+}
+function saveXmcStudents(){
+  try{ fs.writeFileSync(XMC_STUDENTS_FILE, JSON.stringify(xmcStudents)); }catch(e){ console.error('保存に失敗しました:', e.message); }
+}
+loadXmc();
+
+const xmcOffers = {}; // 依頼した人の id -> { id, room, from, to, give, want, at }
+const XMC_OFFER_TTL = 90 * 1000;
+
+function getXmcRoom(room){
+  let r = xmcRooms[room];
+  if(!r) r = xmcRooms[room] = { phase: 'waiting', stage: 3, handSize: 5, goal: 12, dealtAt: null };
+  if(r.phase !== 'playing') r.phase = 'waiting';
+  if(!XMC.sets[r.stage]) r.stage = 3;
+  if([3, 4, 5, 6, 8, 10].indexOf(r.handSize) < 0) r.handSize = 5;
+  if([12, 16, 20, 24].indexOf(r.goal) < 0) r.goal = 12;
+  return r;
+}
+// コンプリートに必要なまいすう（ぜんぶのカードのうち、いくつ集めるか）
+function xmcGoal(r){ return Math.min(r.goal || 12, xmcSet(r.stage).cards.length); }
+function xmcSet(stage){ return XMC.sets[stage] || XMC.sets[3]; }
+function xmcShuffle(a){
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function xmcUnique(a){ return a.filter(function(v, i){ return a.indexOf(v) === i; }); }
+
+// 全員ぶんのカードの山をつくる。★レアは少なめ、どのカードも最低1まいは入れる。
+function xmcDeck(total, stage, regularOnly){
+  const cards = xmcSet(stage).cards.filter(function(c){ return !regularOnly || !c.rare; });
+  const n = cards.length;
+  if(total < n){
+    return xmcShuffle(cards.map(function(c){ return c.id; })).slice(0, total);
+  }
+  const w = cards.map(function(c){ return c.rare ? 0.5 : 1; });
+  const sw = w.reduce(function(a, b){ return a + b; }, 0);
+  const minCopies = total >= n * 2 ? 2 : 1;
+  const copies = w.map(function(x){ return Math.max(minCopies, Math.floor(total * x / sw)); });
+  let sum = copies.reduce(function(a, b){ return a + b; }, 0);
+  let i = 0, guard = 0;
+  while(sum < total && guard++ < 100000){
+    const k = i++ % n;
+    if(!cards[k].rare){ copies[k]++; sum++; }
+  }
+  guard = 0;
+  while(sum > total && guard++ < 100000){
+    let mi = 0;
+    for(let k = 1; k < n; k++){ if(copies[k] > copies[mi]) mi = k; }
+    if(copies[mi] <= minCopies) break;
+    copies[mi]--; sum--;
+  }
+  const deck = [];
+  copies.forEach(function(c, k){ for(let m = 0; m < c; m++) deck.push(cards[k].id); });
+  return xmcShuffle(deck);
+}
+// あとから入った子には、ランダムに配る（★レアは出にくい）
+function xmcRandomHand(stage, size){
+  const all = xmcSet(stage).cards;
+  const rareCards = all.filter(function(c){ return c.rare; });
+  const cards = rareCards.length ? all.filter(function(c){ return !c.rare; }) : all;
+  const w = cards.map(function(c){ return c.rare ? 0.5 : 1; });
+  const sw = w.reduce(function(a, b){ return a + b; }, 0);
+  const hand = [];
+  for(let m = 0; m < size; m++){
+    let x = Math.random() * sw, k = 0;
+    while(k < cards.length - 1 && x >= w[k]){ x -= w[k]; k++; }
+    hand.push(cards[k].id);
+  }
+  if(rareCards.length){
+    hand[Math.floor(Math.random() * size)] = rareCards[Math.floor(Math.random() * rareCards.length)].id;
+  }
+  return hand;
+}
+function xmcPlayers(room){
+  return Object.keys(xmcStudents).filter(function(id){ return normalizeRoom(xmcStudents[id].room) === room; });
+}
+function xmcDealRoom(room){
+  const r = getXmcRoom(room);
+  const ids = xmcPlayers(room);
+  // 全員に★レアを1まいは ひとつ確定でくばる（のこりは ふつうのカード）
+  const rares = xmcSet(r.stage).cards.filter(function(c){ return c.rare; }).map(function(c){ return c.id; });
+  const nRare = rares.length ? 1 : 0;
+  const deck = xmcDeck(ids.length * (r.handSize - nRare), r.stage, nRare > 0);
+  let rarePool = [];
+  ids.forEach(function(id, i){
+    const s = xmcStudents[id];
+    if(nRare){
+      if(!rarePool.length) rarePool = xmcShuffle(rares.slice());
+      const k = r.handSize - 1;
+      s.hand = xmcShuffle([rarePool.pop()].concat(deck.slice(i * k, (i + 1) * k)));
+    } else {
+      s.hand = deck.slice(i * r.handSize, (i + 1) * r.handSize);
+    }
+    s.book = xmcUnique(s.hand);
+    if(s.stageDone) delete s.stageDone[r.stage];
+    s.swaps = 0;
+    s.notice = null;
+    s.updatedAt = Date.now();
+  });
+  Object.keys(xmcOffers).forEach(function(k){ if(xmcOffers[k].room === room) delete xmcOffers[k]; });
+  r.phase = 'playing';
+  r.dealtAt = Date.now();
+  saveXmcRooms();
+  saveXmcStudents();
+}
+function xmcName(st){ return { no: st.no || null, role: st.role || 'student' }; }
+function pruneXmcOffers(){
+  const now = Date.now();
+  Object.keys(xmcOffers).forEach(function(k){
+    const o = xmcOffers[k];
+    const a = xmcStudents[o.from], b = xmcStudents[o.to];
+    if(!a || !b){ delete xmcOffers[k]; return; }
+    if(now - o.at > XMC_OFFER_TTL){
+      a.notice = { kind: 'expired', at: now, withNo: b.no || null, withRole: b.role || 'student' };
+      delete xmcOffers[k];
+    }
+  });
+}
+// ずかん（book）が全部そろったらコンプリート
+function xmcCheckDone(st, now){
+  const room = normalizeRoom(st.room);
+  const r = getXmcRoom(room);
+  const n = xmcGoal(r);
+  if(st.stageDone && st.stageDone[r.stage]) return false;
+  if(!Array.isArray(st.book) || st.book.length < n) return false;
+  if(!st.stageDone) st.stageDone = {};
+  let rank = null;
+  if(st.role !== 'teacher'){
+    rank = 1 + xmcPlayers(room).filter(function(id){
+      const x = xmcStudents[id];
+      return x.role !== 'teacher' && x.stageDone && x.stageDone[r.stage];
+    }).length;
+  }
+  st.stageDone[r.stage] = { at: now, ms: now - (r.dealtAt || now), rank: rank };
+  return true;
+}
+function xmcSwap(a, give, b, want, now){
+  const ai = a.hand.indexOf(give), bi = b.hand.indexOf(want);
+  a.hand[ai] = want;
+  b.hand[bi] = give;
+  const aNew = a.book.indexOf(want) < 0;
+  const bNew = b.book.indexOf(give) < 0;
+  if(aNew) a.book.push(want);
+  if(bNew) b.book.push(give);
+  a.swaps = (a.swaps || 0) + 1;
+  b.swaps = (b.swaps || 0) + 1;
+  a.updatedAt = now; b.updatedAt = now;
+  const doneA = xmcCheckDone(a, now);
+  const doneB = xmcCheckDone(b, now);
+  a.notice = { kind: 'done', at: now, withNo: b.no || null, withRole: b.role || 'student', got: want, gave: give, isNew: aNew, complete: doneA };
+  b.notice = { kind: 'done', at: now, withNo: a.no || null, withRole: a.role || 'student', got: give, gave: want, isNew: bNew, complete: doneB };
+  return { aNew: aNew, bNew: bNew, doneA: doneA, doneB: doneB };
+}
+function xmcMe(st){
+  pruneXmcOffers();
+  const room = normalizeRoom(st.room);
+  const r = getXmcRoom(room);
+  const set = xmcSet(r.stage);
+  const hand = Array.isArray(st.hand) ? st.hand : [];
+  const book = Array.isArray(st.book) ? st.book : [];
+  const incoming = [];
+  Object.keys(xmcOffers).forEach(function(k){
+    const o = xmcOffers[k];
+    const from = xmcStudents[o.from];
+    if(o.to === st.id && from){
+      incoming.push({
+        id: o.id, from: o.from, fromNo: from.no || null, fromRole: from.role || 'student',
+        fromPhoto: from.photo ? '/api/xmcard/photo?id=' + from.id : null,
+        give: o.give, want: o.want,
+        haveWant: hand.indexOf(o.want) >= 0,
+        giveIsNew: book.indexOf(o.give) < 0
+      });
+    }
+  });
+  const mine = xmcOffers[st.id];
+  const outTo = mine ? xmcStudents[mine.to] : null;
+  const outgoing = (mine && outTo) ? { id: mine.id, to: mine.to, toNo: outTo.no || null, toRole: outTo.role || 'student', give: mine.give, want: mine.want } : null;
+  return {
+    exists: true,
+    id: st.id,
+    room: room,
+    phase: r.phase,
+    stage: r.stage,
+    stageTitle: set.title,
+    handSize: r.handSize,
+    goal: r.goal,
+    dealtAt: r.dealtAt,
+    total: xmcGoal(r),
+    cardCount: set.cards.length,
+    hand: hand,
+    book: book,
+    swaps: st.swaps || 0,
+    done: (st.stageDone && st.stageDone[r.stage]) || null,
+    stageDone: st.stageDone || {},
+    incoming: incoming,
+    outgoing: outgoing,
+    notice: (st.notice && Date.now() - st.notice.at < 30000) ? st.notice : null,
+    players: xmcPlayers(room).length,
+    serverNow: Date.now()
+  };
+}
+function xmcPublicState(room){
+  const r = getXmcRoom(room);
+  const set = xmcSet(r.stage);
+  const counts = {};
+  set.cards.forEach(function(c){ counts[c.id] = 0; });
+  const students = xmcPlayers(room).map(function(id){
+    const s = xmcStudents[id];
+    (Array.isArray(s.hand) ? s.hand : []).forEach(function(t){ if(counts[t] !== undefined) counts[t]++; });
+    return {
+      id: id,
+      no: s.no || null,
+      role: s.role || 'student',
+      photo: s.photo ? '/api/xmcard/photo?id=' + id : null,
+      bookCount: Array.isArray(s.book) ? s.book.length : 0,
+      done: (s.stageDone && s.stageDone[r.stage]) || null,
+      stageDone: s.stageDone || {},
+      swaps: s.swaps || 0,
+      dealt: Array.isArray(s.hand),
+      registeredAt: s.registeredAt,
+      updatedAt: s.updatedAt
+    };
+  });
+  return {
+    room: room,
+    phase: r.phase,
+    stage: r.stage,
+    stageTitle: set.title,
+    handSize: r.handSize,
+    goal: r.goal,
+    dealtAt: r.dealtAt,
+    total: xmcGoal(r),
+    cardCount: set.cards.length,
+    counts: counts,
+    students: students,
+    serverNow: Date.now()
+  };
+}
+
+
+
+/* ============================================================
  * イニシャルカード交換ゲーム（Let's Try! 1 Unit6 ALPHABET）
  *   /initial（生徒用）/initial-teacher（先生用）/initial-tv（TV用）
  *   room -> { phase: 'making' | 'playing', dealtAt }
@@ -1603,6 +1864,18 @@ const server = http.createServer(function(req, res){
     serveFile(res, path.join(PUBLIC_DIR, 'halloween-bingo-tv.html'), 'text/html; charset=utf-8');
     return;
   }
+  if(req.method === 'GET' && url === '/christmas-bingo'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-bingo.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-bingo-teacher'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-bingo-teacher.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-bingo-tv'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-bingo-tv.html'), 'text/html; charset=utf-8');
+    return;
+  }
 
   if(req.method === 'GET' && url === '/api/state'){
     const room = normalizeRoom(getQueryParam(queryString, 'room'));
@@ -2116,6 +2389,258 @@ const server = http.createServer(function(req, res){
           }
         });
         saveHwcStudents();
+      }
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
+  /* ---------- クリスマス カードあつめ ---------- */
+  if(req.method === 'GET' && url === '/christmas-card'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-card.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-card-teacher'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-card-teacher.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-words'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-words.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-card-tv'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-card-tv.html'), 'text/html; charset=utf-8');
+    return;
+  }
+  if(req.method === 'GET' && url === '/christmas-card-data.js'){
+    serveFile(res, path.join(PUBLIC_DIR, 'christmas-card-data.js'), 'application/javascript; charset=utf-8');
+    return;
+  }
+
+  if(req.method === 'GET' && url === '/api/xmcard/photo'){
+    const st = xmcStudents[getQueryParam(queryString, 'id')];
+    const m = st && typeof st.photo === 'string' ? st.photo.match(/^data:(image\/[a-z]+);base64,(.+)$/) : null;
+    if(!m){ sendJson(res, 404, { error: 'not found' }); return; }
+    const buf = Buffer.from(m[2], 'base64');
+    res.writeHead(200, { 'Content-Type': m[1], 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=604800, immutable', 'Access-Control-Allow-Origin': '*' });
+    res.end(buf);
+    return;
+  }
+
+  if(req.method === 'GET' && url === '/api/xmcard/me'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room'));
+    const st = xmcStudents[getQueryParam(queryString, 'id')];
+    if(!st || normalizeRoom(st.room) !== room){
+      const r = getXmcRoom(room);
+      sendJson(res, 200, { exists: false, phase: r.phase, stage: r.stage });
+      return;
+    }
+    sendJson(res, 200, xmcMe(st));
+    return;
+  }
+
+  if(req.method === 'GET' && url === '/api/xmcard/state'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room'));
+    sendJson(res, 200, xmcPublicState(room));
+    return;
+  }
+
+  // 交換できる相手（カードが配られている、同じ教室の人）
+  if(req.method === 'GET' && url === '/api/xmcard/peers'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room'));
+    const me = getQueryParam(queryString, 'me');
+    const peers = xmcPlayers(room).filter(function(id){
+      return id !== me && Array.isArray(xmcStudents[id].hand);
+    }).map(function(id){
+      const x = xmcStudents[id];
+      return { id: id, no: x.no || null, role: x.role || 'student', photo: x.photo ? '/api/xmcard/photo?id=' + id : null };
+    }).sort(function(a, b){
+      if(a.role !== b.role) return a.role === 'teacher' ? 1 : -1;
+      return (a.no || 999) - (b.no || 999);
+    });
+    sendJson(res, 200, { peers: peers });
+    return;
+  }
+
+  if(req.method === 'POST' && url === '/api/xmcard/register'){
+    readJsonBody(req, function(body){
+      if(!body){ sendJson(res, 400, { error: 'invalid body' }); return; }
+      const room = normalizeRoom(body.room);
+      const deviceId = typeof body.deviceId === 'string' ? body.deviceId.slice(0, 40) : '';
+      const role = body.role === 'teacher' ? 'teacher' : 'student';
+      const no = (role !== 'teacher' && typeof body.no === 'number' && body.no >= 1 && body.no <= 99) ? Math.floor(body.no) : null;
+      // 前の登録（同じ教室の、同じ端末）をさがす
+      let old = null;
+      if(typeof body.replaceId === 'string' && xmcStudents[body.replaceId] && normalizeRoom(xmcStudents[body.replaceId].room) === room){
+        old = xmcStudents[body.replaceId];
+      }
+      if(!old && deviceId){
+        Object.keys(xmcStudents).forEach(function(k){
+          if(!old && xmcStudents[k].deviceId === deviceId && normalizeRoom(xmcStudents[k].room) === room) old = xmcStudents[k];
+        });
+      }
+      if(typeof body.replaceId === 'string' && xmcStudents[body.replaceId] && normalizeRoom(xmcStudents[body.replaceId].room) === room){
+        delete xmcStudents[body.replaceId];
+      }
+      if(deviceId){
+        Object.keys(xmcStudents).forEach(function(k){
+          if(xmcStudents[k].deviceId === deviceId && normalizeRoom(xmcStudents[k].room) === room) delete xmcStudents[k];
+        });
+      }
+      const id = crypto.randomBytes(4).toString('hex');
+      const st = xmcStudents[id] = {
+        id: id, room: room, deviceId: deviceId, role: role, no: no,
+        photo: typeof body.photo === 'string' ? body.photo : null,
+        hand: null, book: [], stageDone: {}, swaps: 0, notice: null,
+        registeredAt: Date.now(), updatedAt: Date.now()
+      };
+      const r = getXmcRoom(room);
+      // 同じ人が登録しなおしたら、てふだ・ずかんをそのまま引きつぐ
+      if(old && Array.isArray(old.hand) && old.role === role && old.no === no){
+        st.hand = old.hand; st.book = old.book || []; st.stageDone = old.stageDone || {}; st.swaps = old.swaps || 0;
+        st.registeredAt = old.registeredAt || st.registeredAt;
+      } else if(r.phase === 'playing'){
+        // ゲームがはじまってから入った子には、ランダムに配る
+        st.hand = xmcRandomHand(r.stage, r.handSize);
+        st.book = xmcUnique(st.hand);
+      }
+      if(old){
+        Object.keys(xmcOffers).forEach(function(k){
+          if(xmcOffers[k].from === old.id || xmcOffers[k].to === old.id) delete xmcOffers[k];
+        });
+      }
+      saveXmcStudents();
+      sendJson(res, 200, { id: id, room: room });
+    });
+    return;
+  }
+
+  if(req.method === 'POST' && url === '/api/xmcard/remove'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room);
+      const id = body && typeof body.id === 'string' ? body.id : '';
+      if(id && xmcStudents[id] && normalizeRoom(xmcStudents[id].room) === room){
+        delete xmcStudents[id];
+        Object.keys(xmcOffers).forEach(function(k){ if(xmcOffers[k].from === id || xmcOffers[k].to === id) delete xmcOffers[k]; });
+        saveXmcStudents();
+      }
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
+  // 先生：カードをくばってスタート（ステージ・てふだの枚数もここで決める）
+  if(req.method === 'POST' && url === '/api/xmcard/deal'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room);
+      const r = getXmcRoom(room);
+      if(body && XMC.sets[body.stage]) r.stage = body.stage;
+      if(body && [3, 4, 5, 6, 8, 10].indexOf(body.handSize) >= 0) r.handSize = body.handSize;
+      if(body && [12, 16, 20, 24].indexOf(body.goal) >= 0) r.goal = body.goal;
+      xmcDealRoom(room);
+      sendJson(res, 200, xmcPublicState(room));
+    });
+    return;
+  }
+
+  // 先生：ぜんぶリセット（生徒の登録も消える）
+  if(req.method === 'POST' && url === '/api/xmcard/reset'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room);
+      xmcPlayers(room).forEach(function(id){ delete xmcStudents[id]; });
+      Object.keys(xmcOffers).forEach(function(k){ if(xmcOffers[k].room === room) delete xmcOffers[k]; });
+      xmcRooms[room] = { phase: 'waiting', stage: 3, handSize: 5, goal: 12, dealtAt: null };
+      saveXmcRooms();
+      saveXmcStudents();
+      sendJson(res, 200, xmcPublicState(room));
+    });
+    return;
+  }
+
+  // 交換をおねがいする（「Do you have ○○?」＋「I have △△.」）
+  if(req.method === 'POST' && url === '/api/xmcard/offer'){
+    readJsonBody(req, function(body){
+      const a = body && xmcStudents[body.id];
+      const b = body && xmcStudents[body.to];
+      if(!a || !b || a.id === b.id || normalizeRoom(a.room) !== normalizeRoom(b.room)){
+        sendJson(res, 404, { error: 'unknown student' });
+        return;
+      }
+      const room = normalizeRoom(a.room);
+      const r = getXmcRoom(room);
+      const ids = xmcSet(r.stage).cards.map(function(c){ return c.id; });
+      if(r.phase !== 'playing' || !Array.isArray(a.hand) || !Array.isArray(b.hand)){
+        sendJson(res, 409, { error: 'not playing' });
+        return;
+      }
+      if(ids.indexOf(body.want) < 0 || a.hand.indexOf(body.give) < 0 || body.give === body.want){
+        sendJson(res, 400, { error: 'invalid cards', me: xmcMe(a) });
+        return;
+      }
+      pruneXmcOffers();
+      xmcOffers[a.id] = { id: crypto.randomBytes(4).toString('hex'), room: room, from: a.id, to: b.id, give: body.give, want: body.want, at: Date.now() };
+      a.notice = null;
+      sendJson(res, 200, { ok: true, me: xmcMe(a) });
+    });
+    return;
+  }
+
+  if(req.method === 'POST' && url === '/api/xmcard/offer-cancel'){
+    readJsonBody(req, function(body){
+      if(body && body.id) delete xmcOffers[body.id];
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+
+  // 依頼をうける（Yes, I do!）
+  if(req.method === 'POST' && url === '/api/xmcard/accept'){
+    readJsonBody(req, function(body){
+      const b = body && xmcStudents[body.id];
+      if(!b){ sendJson(res, 404, { error: 'unknown student' }); return; }
+      pruneXmcOffers();
+      let offer = null;
+      Object.keys(xmcOffers).forEach(function(k){ if(xmcOffers[k].id === body.offerId && xmcOffers[k].to === b.id) offer = xmcOffers[k]; });
+      const a = offer ? xmcStudents[offer.from] : null;
+      if(!offer || !a){ sendJson(res, 409, { error: 'expired', me: xmcMe(b) }); return; }
+      const r = getXmcRoom(normalizeRoom(b.room));
+      if(r.phase !== 'playing' || !Array.isArray(a.hand) || !Array.isArray(b.hand)){
+        sendJson(res, 409, { error: 'not playing', me: xmcMe(b) });
+        return;
+      }
+      if(a.hand.indexOf(offer.give) < 0){
+        delete xmcOffers[a.id];
+        a.notice = { kind: 'expired', at: Date.now(), withNo: b.no || null, withRole: b.role || 'student' };
+        saveXmcStudents();
+        sendJson(res, 409, { error: 'expired', me: xmcMe(b) });
+        return;
+      }
+      if(b.hand.indexOf(offer.want) < 0){
+        sendJson(res, 409, { error: 'no card', me: xmcMe(b) });
+        return;
+      }
+      delete xmcOffers[a.id];
+      xmcSwap(a, offer.give, b, offer.want, Date.now());
+      saveXmcStudents();
+      sendJson(res, 200, { ok: true, me: xmcMe(b) });
+    });
+    return;
+  }
+
+  // 依頼をことわる（No, I don't.）
+  if(req.method === 'POST' && url === '/api/xmcard/decline'){
+    readJsonBody(req, function(body){
+      const b = body && xmcStudents[body.id];
+      if(b){
+        Object.keys(xmcOffers).forEach(function(k){
+          const o = xmcOffers[k];
+          if(o.id === body.offerId && o.to === b.id){
+            const a = xmcStudents[o.from];
+            if(a) a.notice = { kind: 'declined', at: Date.now(), withNo: b.no || null, withRole: b.role || 'student', want: o.want };
+            delete xmcOffers[k];
+          }
+        });
+        saveXmcStudents();
       }
       sendJson(res, 200, { ok: true });
     });

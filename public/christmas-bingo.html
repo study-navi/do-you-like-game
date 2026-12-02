@@ -1,0 +1,1112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>クリスマスビンゴ - Do you like ...? ゲーム</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tabler-icons/3.46.0/tabler-icons.min.css">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    background: #F1EFE8; color: #2C2C2A; margin: 0; padding: 16px; touch-action: manipulation;
+  }
+  .app { max-width: 520px; margin: 0 auto; }
+  .title { font-size: 22px; font-weight: 700; text-align: center; margin-bottom: 2px; }
+  .room-tag { text-align: center; font-size: 12px; color: #888780; margin-bottom: 16px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+
+  /* setup screen */
+  .setup-card { background: #FFFFFF; border-radius: 20px; padding: 18px; margin-bottom: 14px; box-shadow: 0 2px 16px rgba(0,0,0,0.06); }
+  .setup-hint { font-size: 14px; color: #5F5E5A; text-align: center; margin-bottom: 12px; }
+  .random-btn {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 999px;
+    border: none; background: #C8102E; color: #FFFFFF; cursor: pointer; margin-bottom: 4px;
+  }
+  .or-sep { text-align: center; font-size: 12px; color: #B4B2A9; margin: 10px 0; }
+  .setup-grid-wrap { display: flex; justify-content: center; margin-bottom: 14px; }
+  .setup-grid { display: grid; gap: 6px; }
+  .setup-cell {
+    background: #F1EFE8; border: 2px dashed #D3D1C7; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; padding: 4px; overflow: hidden;
+  }
+  .setup-cell.filled { border-style: solid; border-color: #A9C23F; background: #F3F8E4; }
+  .setup-cell .cell-en { font-weight: 700; }
+  .setup-cell .cell-ja { color: #888780; }
+  .fill-count { text-align: center; font-size: 13px; color: #5F5E5A; margin-bottom: 10px; }
+  .pool-title { font-size: 13px; font-weight: 600; color: #5F5E5A; margin-bottom: 8px; }
+  .pool-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; min-height: 44px; }
+  .pool-tile {
+    background: #EEEDFE; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 600;
+    color: #534AB7; cursor: grab; display: flex; align-items: center; gap: 6px; touch-action: none;
+  }
+  .pool-tile.selected { outline: 3px solid #534AB7; }
+  .pool-tile.dragging { opacity: 0.35; }
+  .drag-ghost {
+    position: fixed; z-index: 999; pointer-events: none; background: #534AB7; color: #FFFFFF;
+    border-radius: 12px; padding: 8px 14px; font-size: 14px; font-weight: 700; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  }
+  .confirm-btn {
+    width: 100%; padding: 14px; font-size: 16px; font-weight: 700; border-radius: 999px;
+    border: none; background: #A9C23F; color: #FFFFFF; cursor: pointer; margin-top: 6px;
+  }
+  .confirm-btn:disabled { background: #D3D1C7; cursor: default; }
+  .size-note { text-align: center; font-size: 12px; color: #B4B2A9; margin-bottom: 10px; }
+
+  /* game screen */
+  .word-banner {
+    background: #FFFFFF; border-radius: 18px; padding: 16px; text-align: center; margin-bottom: 14px;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+  }
+  .word-banner .label { font-size: 11px; color: #B4B2A9; margin-bottom: 4px; }
+  .word-banner .en { font-size: 24px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .word-banner .ja { font-size: 13px; color: #888780; margin-top: 2px; }
+  .speak-btn {
+    border: none; background: #EEEDFE; color: #534AB7; width: 30px; height: 30px;
+    border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 14px; line-height: 1; flex: 0 0 auto; cursor: pointer;
+  }
+  .board-wrap { display: flex; justify-content: center; margin-bottom: 14px; }
+  .board-grid { display: grid; gap: 6px; }
+  .board-cell {
+    background: #FFFFFF; border: 2px solid #E6E4DA; border-radius: 10px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 4px; overflow: hidden; position: relative;
+  }
+  .board-cell.marked { background: #E1F5EE; border-color: #1D9E75; }
+  .board-cell.marked::after {
+    content: "✓"; position: absolute; top: 2px; right: 5px; color: #0F6E56; font-weight: 700; font-size: 13px;
+  }
+  .board-cell.line { background: #FDF3D8; border-color: #F0B429; }
+  .board-cell .cell-en { font-weight: 700; }
+  .board-cell .cell-ja { color: #888780; }
+  .history-strip { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; }
+  .history-chip {
+    flex: 0 0 auto; background: #F1EFE8; border-radius: 999px; padding: 5px 12px; font-size: 12px; color: #5F5E5A;
+  }
+  .redo-btn {
+    width: 100%; padding: 10px; font-size: 13px; border-radius: 999px; border: 1px solid #D3D1C7;
+    background: #FFFFFF; color: #5F5E5A; cursor: pointer;
+  }
+
+  .bingo-overlay {
+    position: fixed; inset: 0; background: rgba(44,44,42,0.6); display: none;
+    align-items: center; justify-content: center; z-index: 200; padding: 16px;
+  }
+  .bingo-overlay.show { display: flex; }
+  .bingo-card { background: #FFFFFF; border-radius: 22px; padding: 30px 24px; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+  .bingo-emoji { font-size: 50px; margin-bottom: 8px; }
+  .bingo-text { font-size: 26px; font-weight: 700; color: #C8102E; margin-bottom: 16px; }
+  .bingo-close { padding: 10px 26px; border-radius: 999px; border: none; background: #C8102E; color: #FFFFFF; font-weight: 600; cursor: pointer; }
+
+  .room-overlay {
+    position: fixed; inset: 0; background: rgba(44,44,42,0.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+  }
+  .room-card { background: #FFFFFF; border-radius: 20px; padding: 24px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+  .room-title { font-size: 18px; font-weight: 600; margin-bottom: 10px; }
+  .room-sub { font-size: 13px; color: #888780; margin-bottom: 16px; }
+  .room-input { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #D3D1C7; font-size: 16px; box-sizing: border-box; text-align: center; margin-bottom: 14px; }
+  .room-start-btn { width: 100%; padding: 12px; border-radius: 999px; border: 2px solid #C8102E; background: #FFF0F0; color: #C8102E; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .line-count-badge {
+    position: fixed; top: 12px; right: 12px; background: #C8102E; color: #FFFFFF;
+    padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; z-index: 60;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+  }
+  .register-overlay {
+    position: fixed; inset: 0; background: rgba(44,44,42,0.55); display: none;
+    align-items: center; justify-content: center; padding: 16px; z-index: 110;
+  }
+  .register-card { background: #FFFFFF; border-radius: 20px; padding: 24px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.2); }
+  .register-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; }
+  .register-sub { font-size: 13px; color: #888780; margin-bottom: 16px; }
+  .reg-frame {
+    width: 140px; height: 140px; border-radius: 50%; background: #F1EFE8; border: 3px dashed #D3D1C7;
+    margin: 0 auto 16px; display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 40px;
+  }
+  .reg-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .reg-btn-primary, .reg-btn-secondary {
+    padding: 12px 20px; border-radius: 999px; border: none; font-weight: 700; font-size: 14px;
+    cursor: pointer; margin-bottom: 10px; width: 100%;
+  }
+  .reg-btn-primary { background: #C8102E; color: #FFFFFF; }
+  .reg-btn-secondary { background: #EEEDFE; color: #534AB7; }
+  .reg-skip-btn {
+    display: block; width: 100%; padding: 8px; border: none; background: none; color: #B4B2A9;
+    font-size: 12px; text-decoration: underline; cursor: pointer; margin-top: 6px;
+  }
+  /* ---- registration overlay ---- */
+  .register-overlay {
+    position: fixed; inset: 0; background: rgba(44,44,42,0.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100;
+  }
+  .register-card {
+    background: #FFFFFF; border-radius: 20px; padding: 24px; width: 100%; max-width: 420px;
+    text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+  }
+  .register-title { font-size: 18px; font-weight: 600; margin-bottom: 14px; }
+  .register-sub { font-size: 13px; color: #888780; margin-bottom: 14px; }
+  .reg-frame {
+    width: 100%; aspect-ratio: 4 / 3; background: #F1EFE8; border-radius: 16px;
+    overflow: hidden; margin-bottom: 16px; display: flex; align-items: center; justify-content: center;
+  }
+  .reg-frame video, .reg-frame img { width: 100%; height: 100%; object-fit: cover; }
+  .register-actions { display: flex; flex-direction: column; gap: 10px; }
+  .reg-btn-primary {
+    padding: 14px; font-size: 16px; border-radius: 999px; font-weight: 600;
+    border: 2px solid #7F77DD; color: #534AB7; background: #EEEDFE;
+  }
+  .reg-btn-confirm {
+    padding: 14px; font-size: 16px; border-radius: 999px; font-weight: 600;
+    border: 2px solid #1D9E75; color: #0F6E56; background: #E1F5EE;
+  }
+  .reg-btn-secondary {
+    padding: 10px; font-size: 14px; border-radius: 999px; font-weight: 500;
+    border: 1px solid #D3D1C7; color: #5F5E5A; background: #FFFFFF;
+  }
+  .reg-error { color: #993C1D; font-size: 13px; margin-top: 10px; min-height: 16px; }
+  .no-flex { display: flex; gap: 8px; }
+  .teacher-toggle {
+    flex: 0 0 auto; padding: 0 14px; border-radius: 10px; border: 1px solid #D3D1C7;
+    background: #FFFFFF; color: #5F5E5A; font-size: 14px; font-weight: 600;
+  }
+  .teacher-toggle.on { background: #EEEDFE; border-color: #7F77DD; color: #534AB7; }
+  .register-card { max-height: calc(100vh - 32px); overflow-y: auto; }
+  .no-pick { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-bottom: 8px; }
+  .no-pick button {
+    padding: 9px 0; border-radius: 10px; border: 1px solid #D3D1C7; background: #FFFFFF;
+    font-size: 17px; font-weight: 700; color: #2C2C2A; transition: transform 0.1s;
+  }
+  .no-pick button:active { transform: scale(0.92); }
+  .no-pick button.sel { background: #C8102E; border-color: #C8102E; color: #FFFFFF; }
+  .no-pick.off { opacity: 0.3; pointer-events: none; }
+  #teacher-btn { width: 100%; padding: 10px 14px; }
+  .gc-line { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .gc-name { flex: 0 0 34px; font-size: 13px; color: #5F5E5A; font-weight: 600; }
+  .gc-pick { flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .gc-pick button {
+    padding: 8px 0; border-radius: 10px; border: 1px solid #D3D1C7; background: #FFFFFF;
+    font-size: 16px; font-weight: 700; color: #2C2C2A;
+  }
+  .gc-pick button.sel { background: #1D9E75; border-color: #1D9E75; color: #FFFFFF; }
+  .reg-skip { margin-top: 14px; font-size: 12px; color: #B4B2A9; background: none; border: none; text-decoration: underline; }
+
+  /* ---- Christmas theme ---- */
+  body { background: #EDF7F0 !important; }
+  .title { background: #0F3B26; color: #FFD966 !important; border-radius: 16px; padding: 10px 12px; letter-spacing: 1px; }
+  .round-pill { text-align: center; margin: -6px auto 12px; background: #FFF0F0; color: #8E0B20; border: 1px solid #F2B8BE; border-radius: 999px; padding: 6px 14px; font-size: 13px; font-weight: 700; width: fit-content; max-width: 100%; }
+  .round-toast { position: fixed; left: 12px; right: 12px; top: 64px; z-index: 300; background: #0F3B26; color: #FFD966; border-radius: 16px; padding: 14px 16px; text-align: center; font-weight: 700; font-size: 15px; line-height: 1.5; box-shadow: 0 8px 28px rgba(0,0,0,0.35); display: none; }
+  .round-toast.show { display: block; }
+
+  /* 単語がよばれたとき：英語で言えたらとじる */
+  #call-overlay { position: fixed; inset: 0; z-index: 700; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: radial-gradient(circle at 50% 30%, #1B5E3B 0%, #0F3B26 65%, #07200F 100%); color: #FFD966; text-align: center; }
+  #call-overlay.show { display: flex; }
+  #call-overlay .co-title { font-size: 18px; font-weight: 800; margin-bottom: 12px; color: #DDF0E3; }
+  #call-overlay .co-card { width: min(78vw, 56vh * 0.714, 340px); aspect-ratio: 5 / 7; background: linear-gradient(170deg, #1E6B45, #134A30); border: 5px solid #BFE3CC; border-radius: 22px; padding: 10px; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.5); container-type: inline-size; animation: coPop .45s ease-out; }
+  @keyframes coPop { 0% { transform: scale(.6) rotate(-4deg); opacity: 0; } 100% { transform: scale(1) rotate(0); opacity: 1; } }
+  #call-overlay .co-art { flex: 1; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #fff 0%, #EAF6EE 70%, #C9E6D3 100%); border-radius: 14px; border: 2px solid rgba(15,59,38,.35); font-size: 60cqw; line-height: 1; }
+  #call-overlay .co-en { margin-top: 8px; background: #0F3B26; border-radius: 10px; font-size: 16cqw; font-weight: 900; padding: 3px 0; }
+  #call-overlay .co-ja { margin-top: 6px; color: #DDF0E3; font-size: 9cqw; font-weight: 700; }
+  #call-overlay .co-say { margin-top: 14px; font-size: 16px; font-weight: 800; color: #DDF0E3; }
+  #call-overlay .co-btn { margin-top: 12px; padding: 16px 30px; border: none; border-radius: 999px; background: #C8102E; color: #fff; font-size: 20px; font-weight: 900; cursor: pointer; box-shadow: 0 4px 14px rgba(232,113,10,.5); }
+  #call-overlay .co-listen { margin-top: 10px; padding: 8px 18px; border: none; border-radius: 999px; background: rgba(255,255,255,.15); color: #FFF3D6; font-size: 14px; font-weight: 700; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="line-count-badge" class="line-count-badge" style="display:none;">🎯 0本</div>
+  <div id="register-overlay" class="register-overlay">
+    <div class="register-card">
+      <div class="register-title">📷 なまえカードを うつしてね</div>
+      <div class="register-sub">ネームカードに なまえを かいて、しゃしんを とってください</div>
+      <div id="room-badge" style="font-size:13px;color:#C8102E;background:#FFF0F0;border-radius:999px;padding:6px 14px;margin-bottom:14px;display:none;"></div>
+      <div id="room-row" style="margin-bottom:14px;display:none;text-align:left;">
+        <label id="gc-label" style="font-size:14px;color:#5F5E5A;display:block;margin-bottom:8px;font-weight:600;">なんねん なんくみ？</label>
+        <input type="hidden" id="room-input" value="">
+        <div class="gc-line"><span class="gc-name">ねん</span><div id="grade-pick" class="gc-pick"></div></div>
+        <div class="gc-line"><span class="gc-name">くみ</span><div id="class-pick" class="gc-pick"></div></div>
+      </div>
+      <div id="no-row" style="margin-bottom:14px;text-align:left;">
+        <label id="no-label" style="font-size:14px;color:#5F5E5A;display:block;margin-bottom:8px;font-weight:600;">しゅっせきばんごうを えらんでね</label>
+        <input type="hidden" id="no-input" value="">
+        <div id="no-pick" class="no-pick"></div>
+        <button type="button" id="teacher-btn" class="teacher-toggle" onclick="toggleTeacher()">👩‍🏫 先生</button>
+      </div>
+      <div class="reg-frame" id="reg-frame">
+        <div id="reg-placeholder" style="color:#B4B2A9;font-size:13px;padding:0 16px;text-align:center;">まだ しゃしんが ありません</div>
+        <img id="reg-preview" style="display:none;">
+      </div>
+      <input type="file" id="reg-file-input" accept="image/*" capture="environment" style="display:none;" onchange="onPhotoSelected(event)">
+      <div class="register-actions">
+        <button id="reg-capture-btn" class="reg-btn-primary" onclick="document.getElementById('reg-file-input').click()">
+          <i class="ti ti-camera" style="vertical-align:-3px;margin-right:6px;"></i>しゃしんを とる
+        </button>
+        <button id="reg-confirm-btn" class="reg-btn-confirm" style="display:none;" onclick="confirmPhoto()">これで OK</button>
+        <button id="reg-retake-btn" class="reg-btn-secondary" style="display:none;" onclick="retakePhoto()">とりなおす</button>
+      </div>
+      <div class="reg-error" id="reg-error"></div>
+      <button class="reg-skip" onclick="skipRegister()">とうろくしないで あそぶ（ランキングに でません）</button>
+    </div>
+  </div>
+
+
+<div id="round-toast" class="round-toast"></div>
+<div class="app">
+  <div class="title">🎄 クリスマスビンゴ 🎅</div>
+  <div class="room-tag" id="room-tag"></div>
+  <div class="round-pill" id="round-pill" style="display:none;"></div>
+
+  <div id="screen-setup" class="screen active">
+    <div class="setup-card">
+      <div class="setup-hint">カードを作ろう！<span id="size-label"></span></div>
+      <button class="random-btn" onclick="randomFill()">🎲 ランダムでうめる</button>
+      <div class="or-sep">・・・または・・・</div>
+      <div class="setup-grid-wrap"><div class="setup-grid" id="setup-grid"></div></div>
+      <div class="fill-count" id="fill-count"></div>
+      <div class="pool-title">下の単語をドラッグ（またはタップ）してマスにおいてね</div>
+      <div class="pool-wrap" id="pool-wrap"></div>
+      <button class="confirm-btn" id="confirm-btn" onclick="confirmCard()" disabled>これでOK！</button>
+    </div>
+  </div>
+
+  <div id="screen-game" class="screen">
+    <div class="word-banner">
+      <div class="label">さいしんの単語</div>
+      <div class="en" id="latest-en">-</div>
+      <div class="ja" id="latest-ja"></div>
+    </div>
+    <div class="board-wrap"><div class="board-grid" id="board-grid"></div></div>
+    <div class="history-strip" id="history-strip"></div>
+    <button class="redo-btn" onclick="backToSetup()">🔄 あたらしいカードにする</button>
+  </div>
+</div>
+
+
+<div id="call-overlay">
+  <div class="co-title">🎄 つぎの たんごは…</div>
+  <div class="co-card">
+    <div class="co-art" id="co-art"></div>
+    <div class="co-en" id="co-en"></div>
+    <div class="co-ja" id="co-ja"></div>
+  </div>
+  <div class="co-say">📣 こえに だして 英語で いってみよう！</div>
+  <button class="co-listen" id="co-listen" type="button">🔊 おてほんを きく</button>
+  <button class="co-btn" id="co-ok" type="button">英語で言えた！</button>
+</div>
+<div id="bingo-overlay" class="bingo-overlay">
+  <div class="bingo-card">
+    <div class="bingo-emoji">🎄</div>
+    <div class="bingo-text" id="bingo-text">BINGO!</div>
+    <button class="bingo-close" onclick="closeBingoOverlay()">とじる</button>
+  </div>
+</div>
+
+<script src="/emoji/emo.js"></script>
+<script>
+/* クリスマスビンゴは通常のビンゴと部屋を分けるため、API の room に xm- を付ける */
+(function(){
+  var _f = window.fetch;
+  function pre(r){ r = String(r); return r.indexOf("xm-") === 0 ? r : "xm-" + r; }
+  window.fetch = function(u, o){
+    try{
+      if(typeof u === "string" && u.indexOf("/api/bingo/") === 0){
+        u = u.replace(/([?&]room=)([^&]*)/, function(m, a, b){ return a + encodeURIComponent(pre(decodeURIComponent(b))); });
+        if(o && typeof o.body === "string"){
+          var j = JSON.parse(o.body);
+          if(j && typeof j.room === "string"){ j.room = pre(j.room); o = Object.assign({}, o, { body: JSON.stringify(j) }); }
+        }
+      }
+    }catch(e){}
+    return _f.call(this, u, o);
+  };
+})();
+</script>
+<script>
+var items = [
+  {en:"Santa", ja:"サンタさん", emoji:"🎅", category:"christmas"},
+  {en:"reindeer", ja:"トナカイ", emoji:"🦌", category:"christmas"},
+  {en:"tree", ja:"クリスマスツリー", emoji:"🎄", category:"christmas"},
+  {en:"present", ja:"プレゼント", emoji:"🎁", category:"christmas"},
+  {en:"snowman", ja:"ゆきだるま", emoji:"⛄", category:"christmas"},
+  {en:"bell", ja:"すず", emoji:"🔔", category:"christmas"},
+  {en:"star", ja:"ほし", emoji:"⭐", category:"christmas"},
+  {en:"cake", ja:"ケーキ", emoji:"🎂", category:"christmas"},
+  {en:"snow", ja:"ゆき", emoji:"❄️", category:"christmas"},
+  {en:"sleigh", ja:"そり", emoji:"🛷", category:"christmas"},
+  {en:"angel", ja:"てんし", emoji:"👼", category:"christmas"},
+  {en:"elf", ja:"ようせい", emoji:"🧝", category:"christmas"},
+  {en:"candle", ja:"ろうそく", emoji:"🕯️", category:"christmas"},
+  {en:"cookie", ja:"クッキー", emoji:"🍪", category:"christmas"},
+  {en:"chicken", ja:"チキン", emoji:"🍗", category:"christmas"},
+  {en:"stocking", ja:"くつした", emoji:"🧦", category:"christmas"},
+  {en:"gloves", ja:"てぶくろ", emoji:"🧤", category:"christmas"},
+  {en:"scarf", ja:"マフラー", emoji:"🧣", category:"christmas"},
+  {en:"letter", ja:"てがみ", emoji:"✉️", category:"christmas"},
+  {en:"house", ja:"いえ", emoji:"🏠", category:"christmas"},
+  {en:"milk", ja:"ミルク", emoji:"🥛", category:"christmas"},
+  {en:"penguin", ja:"ペンギン", emoji:"🐧", category:"christmas"},
+  {en:"bear", ja:"くま", emoji:"🐻", category:"christmas"},
+  {en:"heart", ja:"ハート", emoji:"❤️", category:"christmas"}
+];
+
+var ROOM_KEY = "xmbingo_student_room";
+var currentRoom = "";
+var gridSize = 3;
+var setupCells = [];   // array of length size*size, each null or item.en
+var boardWords = [];   // confirmed card, same shape as setupCells but full
+var markedFlags = [];  // parallel boolean array
+var lineHit = [];      // parallel boolean array for completed-line highlight
+var calledSeen = [];   // calledWords already processed
+var completedLineCount = 0;
+var STUDENT_ID_KEY = "xmbingo_student_id";
+var STUDENT_PHOTO_KEY = "xmbingo_student_photo";
+var studentId = localStorage.getItem(STUDENT_ID_KEY) || null;
+var capturedPhotoData = null;
+var pollTimer = null;
+var setupPollTimer = null;
+var dragState = null;
+var selectedTile = null;
+var knownRound = null;
+var leaveGame = false;
+var ROUND_PLAN = [
+  { size: 3, goal: "1ライン" },
+  { size: 4, goal: "2ライン" }
+];
+function roundInfo(r){ return ROUND_PLAN[Math.min(Math.max(r, 1), ROUND_PLAN.length) - 1]; }
+function roundText(r){
+  var i = roundInfo(r);
+  return "ラウンド " + r + (r <= ROUND_PLAN.length ? " / " + ROUND_PLAN.length : "（ボーナス）") + "　ゴール: " + i.goal + "（" + i.size + "×" + i.size + "）";
+}
+function updateRoundPill(r){
+  var el = document.getElementById("round-pill");
+  if(!el) return;
+  el.style.display = "block";
+  el.textContent = "🎄 " + roundText(r);
+}
+function announceRound(r){
+  var t = document.getElementById("round-toast");
+  var i = roundInfo(r);
+  t.innerHTML = "🎄 ラウンド " + r + " スタート！<br>" + i.size + "×" + i.size + " の あたらしいカードを つくろう（ゴール: " + i.goal + "）";
+  t.classList.add("show");
+  setTimeout(function(){ t.classList.remove("show"); }, 6000);
+}
+
+function getRoomFromUrl(){
+  var m = location.search.match(/[?&]room=([^&]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function findItem(en){
+  for(var i = 0; i < items.length; i++){ if(items[i].en === en) return items[i]; }
+  return null;
+}
+function speak(text){
+  if(!("speechSynthesis" in window)) return;
+  try{
+    window.speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-US";
+    u.rate = 0.85;
+    window.speechSynthesis.speak(u);
+  }catch(e){}
+}
+function iconHtml(it, size){
+  if(it && it.emoji) return '<span style="font-size:' + Math.round(size * 1.25) + 'px;line-height:1.1;">' + emo(it.emoji) + '</span>';
+  if(!it) return "";
+  return it.swatch
+    ? '<span style="display:inline-block;width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + it.swatch + ';border:1px solid #D3D1C7;"></span>'
+    : '<i class="ti ' + it.icon + '" style="font-size:' + size + 'px;color:#C8102E;"></i>';
+}
+function cellFontSize(){
+  if(gridSize === 3) return { icon: 22, en: 12, ja: 10, cellPx: 92 };
+  if(gridSize === 4) return { icon: 18, en: 10, ja: 9, cellPx: 78 };
+  return { icon: 15, en: 9, ja: 8, cellPx: 62 };
+}
+
+/* ---------- setup screen ---------- */
+function resetSetupCells(){
+  var n = gridSize * gridSize;
+  setupCells = new Array(n).fill(null);
+}
+function renderSetupGrid(){
+  var fs = cellFontSize();
+  var grid = document.getElementById("setup-grid");
+  grid.style.gridTemplateColumns = "repeat(" + gridSize + ", " + fs.cellPx + "px)";
+  grid.style.gridTemplateRows = "repeat(" + gridSize + ", " + fs.cellPx + "px)";
+  grid.innerHTML = "";
+  setupCells.forEach(function(en, idx){
+    var cell = document.createElement("div");
+    cell.className = "setup-cell" + (en ? " filled" : "");
+    cell.dataset.idx = idx;
+    if(en){
+      var it = findItem(en);
+      cell.innerHTML = iconHtml(it, fs.icon) +
+        '<div class="cell-en" style="font-size:' + fs.en + 'px;">' + en + '</div>' +
+        '<div class="cell-ja" style="font-size:' + fs.ja + 'px;">' + it.ja + '</div>';
+      cell.onclick = function(){ removeFromCell(idx); };
+    } else {
+      cell.onclick = function(){ placeSelectedTile(idx); };
+    }
+    grid.appendChild(cell);
+  });
+  updateFillCount();
+}
+function updateFillCount(){
+  var filled = setupCells.filter(function(v){ return v; }).length;
+  document.getElementById("fill-count").textContent = filled + " / " + setupCells.length + " まいうめた";
+  document.getElementById("confirm-btn").disabled = filled < setupCells.length;
+}
+function renderPool(){
+  var poolWrap = document.getElementById("pool-wrap");
+  poolWrap.innerHTML = "";
+  var used = setupCells.filter(function(v){ return v; });
+  items.forEach(function(it){
+    if(used.indexOf(it.en) >= 0) return;
+    var tile = document.createElement("div");
+    tile.className = "pool-tile";
+    tile.dataset.en = it.en;
+    tile.innerHTML = iconHtml(it, 14) + '<span>' + it.en + '</span>';
+    tile.onclick = function(){ selectTile(it.en, tile); };
+    tile.addEventListener("pointerdown", function(ev){ startDrag(ev, it.en, tile); });
+    poolWrap.appendChild(tile);
+  });
+}
+function selectTile(en, el){
+  document.querySelectorAll(".pool-tile").forEach(function(t){ t.classList.remove("selected"); });
+  if(selectedTile === en){ selectedTile = null; return; }
+  selectedTile = en;
+  el.classList.add("selected");
+}
+function placeSelectedTile(idx){
+  if(!selectedTile) return;
+  if(setupCells[idx]) return;
+  setupCells[idx] = selectedTile;
+  selectedTile = null;
+  renderSetupGrid();
+  renderPool();
+}
+function removeFromCell(idx){
+  setupCells[idx] = null;
+  renderSetupGrid();
+  renderPool();
+}
+function randomFill(){
+  var pool = items.map(function(it){ return it.en; });
+  for(var i = pool.length - 1; i > 0; i--){
+    var j = Math.floor(Math.random() * (i + 1));
+    var tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+  }
+  var n = gridSize * gridSize;
+  setupCells = pool.slice(0, n);
+  renderSetupGrid();
+  renderPool();
+}
+window.randomFill = randomFill;
+window.confirmCard = confirmCard;
+window.backToSetup = backToSetup;
+window.speak = speak;
+window.closeBingoOverlay = closeBingoOverlay;
+
+/* drag and drop (pointer events, touch-friendly) */
+function startDrag(ev, en, sourceEl){
+  ev.preventDefault();
+  var ghost = document.createElement("div");
+  ghost.className = "drag-ghost";
+  ghost.textContent = en;
+  document.body.appendChild(ghost);
+  positionGhost(ghost, ev.clientX, ev.clientY);
+  sourceEl.classList.add("dragging");
+  dragState = { en: en, ghost: ghost, sourceEl: sourceEl };
+  document.addEventListener("pointermove", onDragMove);
+  document.addEventListener("pointerup", onDragEnd);
+}
+function positionGhost(ghost, x, y){
+  ghost.style.left = (x - ghost.offsetWidth / 2) + "px";
+  ghost.style.top = (y - ghost.offsetHeight / 2 - 40) + "px";
+}
+function onDragMove(ev){
+  if(!dragState) return;
+  positionGhost(dragState.ghost, ev.clientX, ev.clientY);
+}
+function onDragEnd(ev){
+  if(!dragState) return;
+  document.removeEventListener("pointermove", onDragMove);
+  document.removeEventListener("pointerup", onDragEnd);
+  dragState.ghost.style.display = "none";
+  var target = document.elementFromPoint(ev.clientX, ev.clientY);
+  dragState.ghost.remove();
+  dragState.sourceEl.classList.remove("dragging");
+  var cell = target ? target.closest(".setup-cell") : null;
+  if(cell && !cell.classList.contains("filled")){
+    var idx = Number(cell.dataset.idx);
+    setupCells[idx] = dragState.en;
+    renderSetupGrid();
+    renderPool();
+  }
+  dragState = null;
+}
+
+function confirmCard(){
+  var n = gridSize * gridSize;
+  if(setupCells.filter(function(v){ return v; }).length < n) return;
+  boardWords = setupCells.slice();
+  markedFlags = new Array(n).fill(false);
+  lineHit = new Array(n).fill(false);
+  calledSeen = [];
+  callPollReady = false;
+  completedLineCount = 0;
+  var lcBadge = document.getElementById("line-count-badge");
+  if(lcBadge){ lcBadge.style.display = "block"; lcBadge.textContent = "🎯 0本"; }
+  syncBingoProgress(0, true);
+  document.getElementById("screen-setup").classList.remove("active");
+  document.getElementById("screen-game").classList.add("active");
+  if(setupPollTimer){ clearTimeout(setupPollTimer); setupPollTimer = null; }
+  renderBoard();
+  pollGame();
+}
+function backToSetup(){
+  if(pollTimer){ clearTimeout(pollTimer); pollTimer = null; }
+  var lcBadge2 = document.getElementById("line-count-badge");
+  if(lcBadge2) lcBadge2.style.display = "none";
+  document.getElementById("screen-game").classList.remove("active");
+  document.getElementById("screen-setup").classList.add("active");
+  resetSetupCells();
+  renderSetupGrid();
+  renderPool();
+  pollSetupSize();
+}
+
+/* ---------- game screen ---------- */
+function renderBoard(){
+  var fs = cellFontSize();
+  var grid = document.getElementById("board-grid");
+  grid.style.gridTemplateColumns = "repeat(" + gridSize + ", " + fs.cellPx + "px)";
+  grid.style.gridTemplateRows = "repeat(" + gridSize + ", " + fs.cellPx + "px)";
+  grid.innerHTML = "";
+  boardWords.forEach(function(en, idx){
+    var it = findItem(en);
+    var cell = document.createElement("div");
+    var cls = "board-cell";
+    if(markedFlags[idx]) cls += " marked";
+    if(lineHit[idx]) cls += " line";
+    cell.className = cls;
+    cell.innerHTML = iconHtml(it, fs.icon) +
+      '<div class="cell-en" style="font-size:' + fs.en + 'px;">' + en + '</div>' +
+      '<div class="cell-ja" style="font-size:' + fs.ja + 'px;">' + (it ? it.ja : "") + '</div>';
+    grid.appendChild(cell);
+  });
+}
+function renderHistoryStrip(calledWords){
+  var strip = document.getElementById("history-strip");
+  strip.innerHTML = calledWords.slice().reverse().map(function(w){
+    return '<span class="history-chip">' + w + '</span>';
+  }).join("");
+}
+function checkLines(){
+  var n = gridSize;
+  var newlyCompleted = false;
+  var totalCompleted = 0;
+  function markLine(idxs){
+    var allMarked = idxs.every(function(i){ return markedFlags[i]; });
+    if(allMarked){
+      totalCompleted++;
+      idxs.forEach(function(i){ if(!lineHit[i]) newlyCompleted = true; lineHit[i] = true; });
+    }
+  }
+  for(var r = 0; r < n; r++){
+    var row = []; for(var c = 0; c < n; c++) row.push(r * n + c);
+    markLine(row);
+  }
+  for(var c2 = 0; c2 < n; c2++){
+    var col = []; for(var r2 = 0; r2 < n; r2++) col.push(r2 * n + c2);
+    markLine(col);
+  }
+  var diag1 = []; for(var d = 0; d < n; d++) diag1.push(d * n + d);
+  markLine(diag1);
+  var diag2 = []; for(var d2 = 0; d2 < n; d2++) diag2.push(d2 * n + (n - 1 - d2));
+  markLine(diag2);
+  completedLineCount = totalCompleted;
+  updateLineCountBadge();
+  syncBingoProgress(completedLineCount, false);
+  return newlyCompleted;
+}
+function updateLineCountBadge(){
+  var badge = document.getElementById("line-count-badge");
+  if(badge) badge.textContent = "🎯 " + completedLineCount + "本";
+}
+
+/* ===== 単語がよばれたら、カードを大きく出して、英語で言えたら とじる ===== */
+var callOpen = false, pendingBingo = false, callPollReady = false, callWord = "";
+function showCall(word){
+  var it = findItem(word);
+  callWord = word; callOpen = true;
+  document.getElementById("co-art").innerHTML = it ? emo(it.emoji) : "";
+  document.getElementById("co-en").textContent = word;
+  document.getElementById("co-ja").textContent = it ? it.ja : "";
+  document.getElementById("call-overlay").classList.add("show");
+  speak(word);
+}
+document.getElementById("co-listen").onclick = function(){ speak(callWord); };
+document.getElementById("co-ok").onclick = function(){
+  document.getElementById("call-overlay").classList.remove("show");
+  callOpen = false;
+  if(pendingBingo){ pendingBingo = false; showBingoOverlay(); }
+};
+function showBingoOverlay(){
+  var textEl = document.getElementById("bingo-text");
+  if(textEl) textEl.innerHTML = "Merry Christmas!<br>" + completedLineCount + "ラインビンゴ！";
+  document.getElementById("bingo-overlay").classList.add("show");
+}
+function closeBingoOverlay(){
+  document.getElementById("bingo-overlay").classList.remove("show");
+}
+function pollGame(){
+  fetch("/api/bingo/state?room=" + encodeURIComponent(currentRoom) + "&me=" + encodeURIComponent(studentId || "none"))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(studentId && d.exists === false){ forgetRegistration(); location.reload(); return; }
+      if(typeof d.round === "number"){
+        if(knownRound === null){ knownRound = d.round; updateRoundPill(d.round); }
+        else if(d.round !== knownRound){
+          knownRound = d.round;
+          updateRoundPill(d.round);
+          announceRound(d.round);
+          leaveGame = true;
+          backToSetup();
+          return;
+        }
+      }
+      var called = d.calledWords || [];
+      var newWords = called.slice(calledSeen.length);
+      calledSeen = called.slice();
+      renderHistoryStrip(called);
+      if(called.length > 0){
+        var last = called[called.length - 1];
+        var it = findItem(last);
+        document.getElementById("latest-en").innerHTML = last +
+          ' <button class="speak-btn" onclick="speak(\'' + last + '\')">🔊</button>';
+        document.getElementById("latest-ja").textContent = it ? it.ja : "";
+      }
+      var changed = false;
+      newWords.forEach(function(w){
+        var idx = boardWords.indexOf(w);
+        if(idx >= 0 && !markedFlags[idx]){ markedFlags[idx] = true; changed = true; }
+      });
+      var showCardNow = newWords.length && callPollReady;
+      if(newWords.length && !callPollReady){ /* さいしょの同期のときは、カードを出さない */ }
+      callPollReady = true;
+      if(showCardNow){ showCall(newWords[newWords.length - 1]); }
+      if(changed){
+        renderBoard();
+        var completed = checkLines();
+        renderBoard();
+        if(completed){ if(callOpen) pendingBingo = true; else showBingoOverlay(); }
+      }
+    })
+    .catch(function(){})
+    .finally(function(){
+      if(leaveGame){ leaveGame = false; return; }
+      pollTimer = setTimeout(pollGame, 2500);
+    });
+}
+
+/* setup-screen live size polling (in case teacher changes grid size while student is arranging) */
+function pollSetupSize(){
+  fetch("/api/bingo/state?room=" + encodeURIComponent(currentRoom) + "&me=" + encodeURIComponent(studentId || "none"))
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(typeof d.round === "number"){
+        if(knownRound !== null && d.round !== knownRound) announceRound(d.round);
+        knownRound = d.round;
+        updateRoundPill(d.round);
+      }
+      var newSize = d.size || 3;
+      if(newSize !== gridSize){
+        gridSize = newSize;
+        document.getElementById("size-label").textContent = "（" + gridSize + "×" + gridSize + "）";
+        resetSetupCells();
+        renderSetupGrid();
+        renderPool();
+      } else {
+        document.getElementById("size-label").textContent = "（" + gridSize + "×" + gridSize + "）";
+      }
+    })
+    .catch(function(){})
+    .finally(function(){ setupPollTimer = setTimeout(pollSetupSize, 3000); });
+}
+
+/* ---------- registration ---------- */
+var capturedPhoto = null;
+var STUDENT_NO_KEY = "xmbingo_student_no";
+var PREV_ID_KEY = "xmbingo_prev_id";
+var DEVICE_KEY = "xmbingo_device";
+var registering = false;
+function getDeviceId(){
+  var d = "";
+  try{ d = localStorage.getItem(DEVICE_KEY) || ""; }catch(e){}
+  if(!d){
+    d = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    try{ localStorage.setItem(DEVICE_KEY, d); }catch(e){}
+  }
+  return d;
+}
+var STUDENT_ROLE_KEY = "xmbingo_student_role";
+var isTeacher = false;
+function setTeacherMode(on){
+  isTeacher = !!on;
+  var input = document.getElementById("no-input");
+  var btn = document.getElementById("teacher-btn");
+  input.disabled = isTeacher;
+  input.placeholder = isTeacher ? "先生として さんか" : "れい: 12";
+  if(isTeacher) input.value = "";
+  btn.className = "teacher-toggle" + (isTeacher ? " on" : "");
+  btn.textContent = isTeacher ? "✓ 先生" : "👩‍🏫 先生";
+  document.getElementById("no-label").textContent = isTeacher ? "先生として さんかします（写真で 区別します）" : "しゅっせきばんごうを えらんでね";
+  renderNoPick();
+}
+var MAX_NO = 35;
+function renderNoPick(){
+  var box = document.getElementById("no-pick");
+  var input = document.getElementById("no-input");
+  if(!box.children.length){
+    for(var n = 1; n <= MAX_NO; n++){
+      (function(num){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = num;
+        b.onclick = function(){
+          input.value = String(num);
+          document.getElementById("reg-error").textContent = "";
+          renderNoPick();
+        };
+        box.appendChild(b);
+      })(n);
+    }
+  }
+  var cur = parseInt(input.value, 10);
+  Array.prototype.forEach.call(box.children, function(b){
+    b.className = (!isTeacher && parseInt(b.textContent, 10) === cur) ? "sel" : "";
+  });
+  box.className = "no-pick" + (isTeacher ? " off" : "");
+  if(!isTeacher && cur >= 1){
+    document.getElementById("no-label").textContent = "しゅっせきばんごう: " + cur + "ばん";
+  }
+}
+function toggleTeacher(){ setTeacherMode(!isTeacher); }
+function sanitizeSchool(v){ return String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 16); }
+function makeRoom(school, g, c){ return (school ? school + "-" : "") + g + "-" + c; }
+function getSchoolFromUrl(){
+  var m = location.search.match(/[?&]school=([^&]+)/);
+  return m ? sanitizeSchool(decodeURIComponent(m[1])) : "";
+}
+var GC_KEY = "xmbingo_gc";
+var selGrade = 0, selClass = 0;
+function renderGC(){
+  var gBox = document.getElementById("grade-pick");
+  var cBox = document.getElementById("class-pick");
+  function build(box, max, onPick){
+    if(box.children.length) return;
+    for(var n = 1; n <= max; n++){
+      (function(num){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = num;
+        b.onclick = function(){ onPick(num); document.getElementById("reg-error").textContent = ""; renderGC(); };
+        box.appendChild(b);
+      })(n);
+    }
+  }
+  build(gBox, 6, function(n){ selGrade = n; });
+  build(cBox, 8, function(n){ selClass = n; });
+  Array.prototype.forEach.call(gBox.children, function(b){ b.className = parseInt(b.textContent, 10) === selGrade ? "sel" : ""; });
+  Array.prototype.forEach.call(cBox.children, function(b){ b.className = parseInt(b.textContent, 10) === selClass ? "sel" : ""; });
+  document.getElementById("room-input").value = (selGrade && selClass) ? makeRoom(getSchoolFromUrl(), selGrade, selClass) : "";
+  document.getElementById("gc-label").textContent = (selGrade && selClass) ? (selGrade + "ねん " + selClass + "くみ") : "なんねん なんくみ？";
+}
+
+function onPhotoSelected(event){
+  var file = event.target.files && event.target.files[0];
+  if(!file) return;
+  var err = document.getElementById("reg-error");
+  err.textContent = "";
+  var reader = new FileReader();
+  reader.onload = function(e){
+    var img = new Image();
+    img.onload = function(){
+      var targetW = 320, targetH = 240;
+      var canvas = document.createElement("canvas");
+      canvas.width = targetW; canvas.height = targetH;
+      var ctx = canvas.getContext("2d");
+      var iw = img.width, ih = img.height;
+      var imgAspect = iw / ih, targetAspect = targetW / targetH;
+      var sx, sy, sw, sh;
+      if(imgAspect > targetAspect){
+        sh = ih; sw = ih * targetAspect; sx = (iw - sw) / 2; sy = 0;
+      } else {
+        sw = iw; sh = iw / targetAspect; sx = 0; sy = (ih - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+      capturedPhoto = canvas.toDataURL("image/jpeg", 0.75);
+      document.getElementById("reg-preview").src = capturedPhoto;
+      document.getElementById("reg-preview").style.display = "block";
+      document.getElementById("reg-placeholder").style.display = "none";
+      document.getElementById("reg-capture-btn").style.display = "none";
+      document.getElementById("reg-confirm-btn").style.display = "block";
+      document.getElementById("reg-retake-btn").style.display = "block";
+    };
+    img.onerror = function(){
+      err.textContent = "しゃしんを よみこめませんでした。もう一度 おためしください。";
+    };
+    img.src = e.target.result;
+  };
+  reader.onerror = function(){
+    err.textContent = "しゃしんを よみこめませんでした。もう一度 おためしください。";
+  };
+  reader.readAsDataURL(file);
+}
+function retakePhoto(){
+  capturedPhoto = null;
+  document.getElementById("reg-file-input").value = "";
+  document.getElementById("reg-preview").style.display = "none";
+  document.getElementById("reg-placeholder").style.display = "block";
+  document.getElementById("reg-capture-btn").style.display = "block";
+  document.getElementById("reg-confirm-btn").style.display = "none";
+  document.getElementById("reg-retake-btn").style.display = "none";
+}
+function prefillSavedPhoto(){
+  var photo = localStorage.getItem(STUDENT_PHOTO_KEY);
+  if(!photo) return;
+  capturedPhoto = photo;
+  document.getElementById("reg-preview").src = photo;
+  document.getElementById("reg-preview").style.display = "block";
+  document.getElementById("reg-placeholder").style.display = "none";
+  document.getElementById("reg-capture-btn").style.display = "none";
+  document.getElementById("reg-confirm-btn").style.display = "block";
+  document.getElementById("reg-retake-btn").style.display = "block";
+  document.querySelector(".register-sub").textContent = "まえの しゃしんで よければ「これで OK」を おしてね";
+}
+function getRoomForRegister(){
+  var u = getRoomFromUrl();
+  if(u) return u;
+  return document.getElementById("room-input").value;
+}
+function proceedToSetupScreen(){
+  resetSetupCells();
+  renderSetupGrid();
+  renderPool();
+  pollSetupSize();
+}
+function enterGame(room){
+  currentRoom = String(room || "").trim().toLowerCase();
+  localStorage.setItem(ROOM_KEY, currentRoom);
+  document.getElementById("room-tag").textContent = "教室コード: " + currentRoom;
+  document.getElementById("register-overlay").style.display = "none";
+  proceedToSetupScreen();
+}
+function forgetRegistration(){
+  localStorage.removeItem(STUDENT_ID_KEY);
+  studentId = null;
+}
+function needRoom(err){
+  if(!getRoomFromUrl() && !(selGrade && selClass)){
+    err.textContent = "なんねん なんくみ か えらんでね";
+    return true;
+  }
+  return false;
+}
+function confirmPhoto(){
+  if(!capturedPhoto) return;
+  var err = document.getElementById("reg-error");
+  if(needRoom(err)) return;
+  var no = isTeacher ? null : parseInt(document.getElementById("no-input").value, 10);
+  if(!isTeacher && !(no >= 1 && no <= 99)){
+    err.textContent = "しゅっせきばんごうを えらんでね";
+    return;
+  }
+  if(registering) return;
+  registering = true;
+  document.getElementById("reg-confirm-btn").disabled = true;
+  err.textContent = "とうろく中...";
+  var room = getRoomForRegister();
+  fetch("/api/bingo/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ room: room, photo: capturedPhoto, no: no, role: isTeacher ? "teacher" : "student", deviceId: getDeviceId(), replaceId: localStorage.getItem(PREV_ID_KEY) || "" })
+  })
+    .then(function(r){ return r.json(); })
+    .then(function(d){
+      if(!d || !d.id) throw new Error("no id");
+      registering = false;
+      document.getElementById("reg-confirm-btn").disabled = false;
+      studentId = d.id;
+      localStorage.setItem(STUDENT_ID_KEY, studentId);
+      localStorage.setItem(STUDENT_PHOTO_KEY, capturedPhoto);
+      localStorage.removeItem(PREV_ID_KEY);
+      localStorage.setItem(STUDENT_NO_KEY, no ? String(no) : "");
+      localStorage.setItem(STUDENT_ROLE_KEY, isTeacher ? "teacher" : "student");
+      if(selGrade && selClass) localStorage.setItem(GC_KEY, selGrade + "-" + selClass);
+      enterGame(room);
+    })
+    .catch(function(){
+      registering = false;
+      document.getElementById("reg-confirm-btn").disabled = false;
+      err.textContent = "先生のサーバーに つなげませんでした。Wi-Fiを かくにんしてください。";
+    });
+}
+function skipRegister(){
+  var err = document.getElementById("reg-error");
+  if(needRoom(err)) return;
+  forgetRegistration();
+  enterGame(getRoomForRegister());
+}
+function syncBingoProgress(lineCount, reset){
+  if(!studentId) return;
+  fetch("/api/bingo/progress", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(reset ? { id: studentId, reset: true } : { id: studentId, lineCount: lineCount })
+  }).catch(function(){});
+}
+
+(function boot(){
+  document.getElementById("no-input").value = localStorage.getItem(STUDENT_NO_KEY) || "";
+  var gc = (localStorage.getItem(GC_KEY) || "").split("-");
+  selGrade = parseInt(gc[0], 10) || 0;
+  selClass = parseInt(gc[1], 10) || 0;
+  setTeacherMode(localStorage.getItem(STUDENT_ROLE_KEY) === "teacher");
+  var urlRoom = getRoomFromUrl();
+  if(urlRoom){
+    var badge = document.getElementById("room-badge");
+    badge.textContent = "きょうしつコード: " + urlRoom;
+    badge.style.display = "inline-block";
+  } else {
+    document.getElementById("room-row").style.display = "block";
+    renderGC();
+  }
+  var savedId = localStorage.getItem(STUDENT_ID_KEY);
+  var savedRoom = localStorage.getItem(ROOM_KEY) || "";
+  studentId = null;
+  if(savedId && savedRoom && (!urlRoom || String(urlRoom).trim().toLowerCase() === savedRoom)){
+    fetch("/api/bingo/state?room=" + encodeURIComponent(savedRoom) + "&me=" + encodeURIComponent(savedId))
+      .then(function(r){ return r.json(); })
+      .then(function(d){
+        if(d.exists){ studentId = savedId; enterGame(savedRoom); }
+        else { forgetRegistration(); prefillSavedPhoto(); }
+      })
+      .catch(function(){ prefillSavedPhoto(); });
+  } else {
+    prefillSavedPhoto();
+  }
+})();
+</script>
+
+<!-- ことばチェック（発音と意味をたしかめる） -->
+<style>
+  #wc-fab { position: fixed; right: 12px; bottom: 14px; z-index: 150; border: none; border-radius: 999px; padding: 12px 16px; font-size: 15px; font-weight: 800; background: #0F3B26; color: #FFD966; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; }
+  #wc-overlay { position: fixed; inset: 0; z-index: 450; background: rgba(15,59,38,.7); display: none; align-items: flex-end; justify-content: center; }
+  #wc-sheet { background: #EDF7F0; width: 100%; max-width: 520px; max-height: 88vh; overflow-y: auto; border-radius: 22px 22px 0 0; padding: 16px 14px 22px; }
+  #wc-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 800; color: #0F3B26; font-size: 16px; }
+  #wc-close { border: none; background: #FFFFFF; border-radius: 999px; width: 34px; height: 34px; font-size: 18px; cursor: pointer; }
+  #wc-big { background: #0F3B26; color: #FFD966; border-radius: 16px; text-align: center; padding: 12px 8px; margin-bottom: 10px; min-height: 92px; }
+  #wc-big .be { font-size: 42px; line-height: 1.1; } #wc-big .bw { font-size: 26px; font-weight: 800; } #wc-big .bj { font-size: 17px; color: #DDF0E3; }
+  #wc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+  .wc-chip { background: #FFFFFF; border: 2px solid #BFE3CC; border-radius: 12px; padding: 7px 2px 5px; text-align: center; cursor: pointer; font-family: inherit; }
+  .wc-chip.sel { border-color: #C8102E; background: #FFF0F0; }
+  .wc-chip .ce { font-size: 28px; line-height: 1.15; } .wc-chip .cw { font-size: 11px; font-weight: 700; color: #2C2C2A; } .wc-chip .cj { font-size: 9px; color: #888780; }
+
+  /* ===== トレカ風（たて長・5:7）===== */
+  .hcard, .slot, .wcard, .wc-chip, .g-face.g-front {
+    display: flex; flex-direction: column; aspect-ratio: 5 / 7; padding: 4px 4px 5px; box-sizing: border-box;
+    background: linear-gradient(170deg, #1E6B45 0%, #134A30 100%); border: 3px solid #BFE3CC; border-radius: 12px;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.18), 0 2px 6px rgba(15,59,38,.25); text-align: center; position: relative; min-height: 0;
+  }
+  .hcard .he, .slot .se, .wcard .we, .wc-chip .ce, .g-front .ge {
+    flex: 1 1 auto; display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1;
+    background: radial-gradient(circle at 50% 40%, #FFFFFF 0%, #EAF6EE 70%, #C9E6D3 100%); border-radius: 8px; border: 2px solid rgba(15,59,38,.35);
+    filter: none; opacity: 1; margin: 0;
+  }
+  .hcard .hw, .slot .sw, .wcard .ww, .wc-chip .cw, .g-front .gw {
+    margin-top: 4px; padding: 2px 0; border-radius: 6px; background: #0F3B26; color: #FFD966; font-size: 11px; font-weight: 800; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .hcard .hj, .slot .sj, .wcard .wj, .wc-chip .cj, .g-front .gj { margin-top: 2px; font-size: 9px; color: #DDF0E3; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hand-row .hcard { width: 84px; }
+  .hand-row.many .hcard { width: auto; }
+  .g-card { width: 92px; height: auto; aspect-ratio: 5 / 7; }
+  .g-face { border-radius: 12px; }
+  .g-face.g-front .ge { font-size: 38px; } .g-front .gw { font-size: 12px; }
+  .g-face.g-back { border-width: 3px; }
+  /* まだ手に入れていないカード */
+  .slot:not(.got) { background: linear-gradient(170deg, #8C8A9A 0%, #5E5C6B 100%); border-color: #B4B2A9; box-shadow: none; }
+  .slot:not(.got) .se { background: #4A4858; border-color: rgba(255,255,255,.2); filter: grayscale(1) brightness(0); opacity: .75; }
+  .slot:not(.got) .sw { background: #3A3846; color: #B4B2A9; }
+  .slot:not(.got) .sj { color: #D3D1C7; }
+  .slot.got { background: linear-gradient(170deg, #1E6B45 0%, #134A30 100%); border-color: #FFD966; }
+  .slot.got .sw { background: #0F3B26; color: #FFD966; } .slot.got .sj { color: #DDF0E3; }
+  /* ★レア：金のふち */
+  .hcard.rare, .slot.rare.got, .wcard.rare, .g-card.rare .g-front, .wc-chip.rare {
+    border-color: #FFC83D; background: linear-gradient(135deg, #8A5A00 0%, #E8A400 30%, #FFE27A 50%, #E8A400 70%, #8A5A00 100%);
+  }
+  .hcard.rare .hw, .slot.rare.got .sw, .wcard.rare .ww, .g-card.rare .gw { background: #5A3A00; color: #FFE27A; }
+  .hcard.rare .hj, .slot.rare.got .sj, .g-card.rare .gj { color: #5A3A00; font-weight: 700; }
+  .slot.rare:not(.got) { border-style: solid; border-color: #C9A24A; }
+  .slot .star { top: 7px; right: 9px; font-size: 13px; z-index: 4; text-shadow: 0 0 4px #fff; }
+  .wcard.sel { outline: 3px solid #C8102E; outline-offset: 1px; background: linear-gradient(170deg, #C8102E 0%, #8A3F00 100%); }
+  .wcard.off { opacity: .35; }
+  .wc-chip.sel { outline: 3px solid #C8102E; outline-offset: 1px; }
+  .want-grid, .book-grid, #wc-grid { gap: 8px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hcard, .slot, .wcard, .wc-chip { min-width: 0; }
+
+  .rtag { position: absolute; top: 5px; right: 5px; z-index: 6; padding: 1px 4px; border-radius: 4px; background: #D6002B; color: #FFFFFF; font-size: 8px; font-weight: 900; letter-spacing: .5px; line-height: 1.3; box-shadow: 0 0 0 1px #FFE27A, 0 1px 3px rgba(0,0,0,.4); pointer-events: none; }
+  .slot .star { display: none; }
+  .g-front .rtag { font-size: 9px; top: 6px; right: 6px; }
+
+  /* イラストをカードの大きさに合わせて大きく */
+  .hcard, .slot, .wcard, .wc-chip, .g-face.g-front { container-type: inline-size; padding: 3px 3px 4px; }
+  .hcard .he, .slot .se, .wcard .we, .wc-chip .ce, .g-front .ge { font-size: 64cqw; line-height: 1; border-radius: 7px; }
+  .hcard .hw, .slot .sw, .wcard .ww, .wc-chip .cw, .g-front .gw { font-size: 13.5cqw; margin-top: 3px; padding: 1.5px 0; }
+  .hcard .hj, .slot .sj, .wcard .wj, .wc-chip .cj, .g-front .gj { font-size: 10.5cqw; margin-top: 1px; }
+  .rtag { font-size: 9.5cqw; top: 4px; right: 4px; padding: 1px 4px; }
+  .g-front .rtag { font-size: 9.5cqw; }
+  .wcard .we, .slot .se, .hcard .he { min-height: 0; }
+</style>
+<button id="wc-fab" type="button">🔊 ことば</button>
+<div id="wc-overlay"><div id="wc-sheet">
+  <div id="wc-head"><span>🔊 ことばチェック（タップで はつおん）</span><button id="wc-close" type="button">✕</button></div>
+  <div id="wc-big"><div class="bj">カードを タップすると、<br>はつおんと いみが わかるよ</div></div>
+  <div id="wc-grid"></div>
+  <a href="/christmas-words" target="_blank" style="display:block;text-align:center;margin-top:12px;padding:12px;border-radius:999px;background:#0F3B26;color:#FFD966;font-weight:800;text-decoration:none;">📖 たんご れんしゅうページを ひらく（おおきく表示）</a>
+</div></div>
+<script>
+(function(){
+  function words(){
+    if(window.XMC && XMC.sets && XMC.sets[3]) return XMC.sets[3].cards;
+    return (typeof items !== "undefined") ? items : [];
+  }
+  function say(t){
+    if(!("speechSynthesis" in window)) return;
+    try{ speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.85; speechSynthesis.speak(u); }catch(e){}
+  }
+  var grid = document.getElementById("wc-grid"), big = document.getElementById("wc-big");
+  function build(){
+    grid.innerHTML = "";
+    words().forEach(function(w){
+      var b = document.createElement("button"); b.type = "button"; b.className = "wc-chip";
+      b.className = "wc-chip";
+      b.innerHTML = '<div class="ce">' + emo(w.emoji) + '</div><div class="cw">' + w.en + '</div><div class="cj">' + w.ja + '</div>';
+      b.onclick = function(){
+        Array.prototype.forEach.call(grid.children, function(x){ x.classList.remove("sel"); });
+        b.classList.add("sel");
+        big.innerHTML = '<div class="be">' + emo(w.emoji) + '</div><div class="bw">' + w.en + '</div><div class="bj">＝ ' + w.ja + '</div>';
+        say(w.en);
+      };
+      grid.appendChild(b);
+    });
+  }
+  document.getElementById("wc-fab").onclick = function(){ build(); document.getElementById("wc-overlay").style.display = "flex"; };
+  function close(){ document.getElementById("wc-overlay").style.display = "none"; try{ speechSynthesis.cancel(); }catch(e){} }
+  document.getElementById("wc-close").onclick = close;
+  document.getElementById("wc-overlay").addEventListener("click", function(e){ if(e.target === this) close(); });
+})();
+</script>
+</body>
+</html>

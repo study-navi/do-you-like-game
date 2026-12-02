@@ -31,7 +31,7 @@
           { id: "stocking",  en: "stocking", ja: "くつした", emoji: "🧦", art: "a" },
           { id: "gloves",    en: "gloves", ja: "てぶくろ", emoji: "🧤", art: "" },
           { id: "scarf",     en: "scarf", ja: "マフラー", emoji: "🧣", art: "a" },
-          { id: "letter",    en: "letter", ja: "てがみ", emoji: "✉️", art: "a" },
+          { id: "card",     en: "card",       ja: "グリーティングカード", emoji: "💌", art: "a" },
           { id: "house",     en: "house", ja: "いえ", emoji: "🏠", art: "a" },
           { id: "milk",      en: "milk", ja: "ミルク", emoji: "🥛", art: "" },
           { id: "ribbon",   en: "ribbon",     ja: "リボン",           emoji: "🎀", art: "a", rare: true },

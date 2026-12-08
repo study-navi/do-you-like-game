@@ -3171,7 +3171,7 @@ const server = http.createServer(function(req, res){
     readJsonBody(req, function(body){
       const room = normalizeRoom(body && body.room), a = {};
       Object.keys((body && body.assign) || {}).slice(0, 60).forEach(function(n){
-        const x = body.assign[n]; if(x && parseInt(x.a, 10) > 0 && parseInt(x.b, 10) > 0) a[parseInt(n, 10)] = { a: parseInt(x.a, 10), b: parseInt(x.b, 10) };
+        const x = body.assign[n]; if(x && parseInt(x.a, 10) > 0 && parseInt(x.b, 10) > 0) { a[parseInt(n, 10)] = { a: parseInt(x.a, 10), b: parseInt(x.b, 10) }; if(typeof x.t === 'string' && x.t.trim()) a[parseInt(n, 10)].t = x.t.slice(0, 800); }
       });
       if(!cardEx.fk[room]) cardEx.fk[room] = { stu: {}, assign: {} };
       cardEx.fk[room].assign = a; saveCardEx();

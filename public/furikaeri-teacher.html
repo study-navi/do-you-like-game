@@ -89,7 +89,8 @@ function save(){
     fetch('/api/fk/assign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room(), assign: F.assign }) });
   }, 400);
 }
-function textOf(n){ var x = F.assign[n]; return x && U[x.a] && U[x.b] ? U[x.a].ks + 'また、' + U[x.b].ms : ''; }
+function genOf(n){ var x = F.assign[n]; return x && U[x.a] && U[x.b] ? U[x.a].ks + 'また、' + U[x.b].ms : ''; }
+function textOf(n){ var x = F.assign[n]; return x && x.t ? x.t : genOf(n); }
 function chips(list, r, t, cl){ return list.map(function(i){ return '<span class="chip ' + cl + '">' + i + '.' + U[i].title.replace(/[！!.]/g, '') + '⭐' + r[i][t] + (curPk[t].indexOf(i) >= 0 ? '🌟' : '') + '</span>'; }).join(''); }
 function render(){
   var ns = nums(), cnt = {}, h = '<tr><th>番号</th><th>回答</th><th>知・技 上位5</th><th>意欲 上位5</th><th>知・技の単元（一つ目）</th><th>意欲の単元（二つ目）</th><th>所見（プレビュー）</th><th>自由記述</th><th>けす</th></tr>';
@@ -100,13 +101,14 @@ function render(){
     if(d) dupN++;
     var outTop = x.a && (rk.K.indexOf(x.a) < 0 || rk.M.indexOf(x.b) < 0);
     function sel(t, v){ return '<select data-n="' + n + '" data-t="' + t + '"><option value="">—</option>' + FK_UNITS.map(function(u){ return '<option value="' + u.id + '"' + (v === u.id ? ' selected' : '') + '>' + u.id + '. ' + u.title + '</option>'; }).join('') + '</select>'; }
-    h += '<tr class="' + (d ? 'dup' : '') + '"><td><b>' + n + '</b></td><td>' + ans + '/' + FK_UNITS.length + '</td><td>' + chips(rk.K, r, 'k', '') + '</td><td>' + chips(rk.M, r, 'm', 'chipm') + '</td><td>' + sel('a', x.a) + (x.a ? '<br><small>一つ目 ' + U[x.a].kid + '</small>' : '') + '</td><td>' + sel('b', x.b) + (x.b ? '<br><small>二つ目 ' + U[x.b].mid + '</small>' : '') + (outTop ? '<br><span class="warn">上位5外</span>' : '') + (x.a && x.a === x.b ? '<br><span class="warn">同じ単元</span>' : '') + (d ? '<br><span class="warn">組み合わせかぶり</span>' : '') + '</td><td class="txt">' + (textOf(n) ? textOf(n).replace(/</g, '&lt;') + '<br><small>（' + textOf(n).length + '字）</small>' : '') + '</td><td class="txt">' + String(F.stu[n].t || '').replace(/</g, '&lt;') + '</td><td><button class="g" data-del="' + n + '" style="background:#A32D2D">🗑</button></td></tr>';
+    h += '<tr class="' + (d ? 'dup' : '') + '"><td><b>' + n + '</b></td><td>' + ans + '/' + FK_UNITS.length + '</td><td>' + chips(rk.K, r, 'k', '') + '</td><td>' + chips(rk.M, r, 'm', 'chipm') + '</td><td>' + sel('a', x.a) + (x.a ? '<br><small>一つ目 ' + U[x.a].kid + '</small>' : '') + '</td><td>' + sel('b', x.b) + (x.b ? '<br><small>二つ目 ' + U[x.b].mid + '</small>' : '') + (outTop ? '<br><span class="warn">上位5外</span>' : '') + (x.a && x.a === x.b ? '<br><span class="warn">同じ単元</span>' : '') + (d ? '<br><span class="warn">組み合わせかぶり</span>' : '') + '</td><td class="txt" style="min-width:340px">' + (genOf(n) ? '<textarea data-et="' + n + '" rows="6" style="width:100%;font-size:13px;line-height:1.5;font-family:inherit">' + textOf(n).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</textarea><small>' + textOf(n).length + '字' + (x.t ? ' ／ <span class="warn">✏ 手直しずみ</span> <a href="#" data-rs="' + n + '">もとの文に もどす</a>' : '') + '</small>' : '') + '</td><td class="txt">' + String(F.stu[n].t || '').replace(/</g, '&lt;') + '</td><td><button class="g" data-del="' + n + '" style="background:#A32D2D">🗑</button></td></tr>';
   });
   document.getElementById('tbl').innerHTML = ns.length ? h : '<tr><td>まだ だれも おくって いません</td></tr>';
   document.getElementById('sum').textContent = ns.length + 'にん ' + (dupN ? '／ かぶり ' + dupN + 'にん' : '／ かぶりなし');
 }
 document.getElementById('tbl').addEventListener('click', function(ev){
-  var t = ev.target; if(!t.dataset || !t.dataset.del) return;
+  var t = ev.target; if(t.dataset && t.dataset.rs){ ev.preventDefault(); if(F.assign[t.dataset.rs]){ delete F.assign[t.dataset.rs].t; save(); render(); } return; }
+  if(!t.dataset || !t.dataset.del) return;
   if(!confirm(t.dataset.del + 'ばんの ふりかえりを けします。もとに もどせません。いい？')) return;
   fetch('/api/fk/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room(), num: parseInt(t.dataset.del, 10) }) }).then(load);
 });
@@ -117,8 +119,12 @@ document.getElementById('delAll').onclick = function(){
   fetch('/api/fk/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room(), all: true }) }).then(load);
 };
 document.getElementById('tbl').addEventListener('change', function(ev){
-  var s = ev.target; if(!s.dataset || !s.dataset.n) return;
-  var n = s.dataset.n, x = F.assign[n] || (F.assign[n] = { a: 0, b: 0 }); x[s.dataset.t] = parseInt(s.value, 10) || 0;
+  var s = ev.target;
+  if(s.dataset && s.dataset.et){ var e = F.assign[s.dataset.et], v = s.value.trim(); if(e){ if(!v || v === genOf(s.dataset.et)) delete e.t; else e.t = v; save(); render(); } return; }
+  if(!s.dataset || !s.dataset.n) return;
+  var n = s.dataset.n, x = F.assign[n] || (F.assign[n] = { a: 0, b: 0 });
+  if(x.t && !confirm(n + 'ばんは 文を てなおし ずみです。たんげんを かえると、てなおしが きえます。いい？')){ render(); return; }
+  delete x.t; x[s.dataset.t] = parseInt(s.value, 10) || 0;
   if(!x.a && !x.b) delete F.assign[n]; save(); render();
 });
 document.getElementById('auto').onclick = function(){ if(!nums().length) return; if(Object.keys(F.assign).length && !confirm('いまの わりあてを やりなおします。いい？')) return; auto(); };
@@ -172,8 +178,9 @@ document.getElementById('xl').onclick = function(){
     ws2[R({ r: q, c: 1 })] = { t: 's', f: 'IF(VLOOKUP(A' + qq + ',外国語所見一覧!$G:$H,2,0)="","",VLOOKUP(A' + qq + ',外国語所見一覧!$G:$H,2,0))', v: '' };
     ws2[R({ r: q, c: 2 })] = { t: 's', f: 'IF(外国語所見一覧!I' + qq + '="","",VLOOKUP(外国語所見一覧!I' + qq + ',外国語所見一覧!$A$2:$D$40,4,0))', v: t1 };
     ws2[R({ r: q, c: 3 })] = { t: 's', f: 'IF(外国語所見一覧!J' + qq + '="","",VLOOKUP(外国語所見一覧!J' + qq + ',外国語所見一覧!$A$2:$D$40,4,0))', v: t2 };
-    ws2[R({ r: q, c: 4 })] = { t: 's', f: 'IF(C' + qq + '="","",CONCATENATE(C' + qq + ',"また、",D' + qq + '))', v: b ? t1 + 'また、' + t2 : '' };
-    ws2[R({ r: q, c: 5 })] = { t: 'n', f: 'LEN(E' + qq + ')', v: b ? (t1 + 'また、' + t2).length : 0 };
+    var full = b ? textOf(m) : '';
+    ws2[R({ r: q, c: 4 })] = b && b.t ? { t: 's', v: b.t } : { t: 's', f: 'IF(C' + qq + '="","",CONCATENATE(C' + qq + ',"また、",D' + qq + '))', v: full };
+    ws2[R({ r: q, c: 5 })] = { t: 'n', f: 'LEN(E' + qq + ')', v: full.length };
   }
   ws2['!ref'] = 'A1:F' + (maxN + 1); ws2['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 50 }, { wch: 50 }, { wch: 80 }, { wch: 8 }];
   /* シート3: ふりかえりの けっか（⭐と 自由記述。ほぞん用） */

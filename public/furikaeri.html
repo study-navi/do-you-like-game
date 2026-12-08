@@ -25,7 +25,7 @@ h1{font-size:22px;margin:6px 0;text-align:center}
 .st{display:flex;gap:6px}
 .st button{flex:1;border:3px solid #D3D1C7;background:#fff;border-radius:12px;padding:6px 0;font-family:inherit}
 .st button span{display:block;font-size:26px;line-height:1.2}
-.st button small{display:block;font-size:11px;color:#5F5E5A}
+.st button small{display:block;font-size:10px;white-space:nowrap;color:#5F5E5A}
 .st button.on{border-color:#EF9F27;background:#FFF4D6}
 .bar{position:sticky;bottom:0;background:#F3F7FB;padding:8px 0}
 .prog{text-align:center;font-weight:700;margin-bottom:6px}
@@ -46,7 +46,7 @@ textarea{width:100%;font-size:17px;padding:10px;border:3px solid #D3D1C7;border-
 <div id="main" style="display:none">
   <div class="card" style="text-align:center"><b id="who"></b>　<button id="chg" style="font-family:inherit;padding:4px 10px">かえる</button></div>
   <div class="card" style="font-size:15px;line-height:1.6">
-    ⭐の かずで こたえてね。<br>
+    いちばん ひだりが <b>いちばん よくできた</b>。ひとつ えらんで おしてね。<br>
     <b>⭐5</b> とても よくできた　<b>⭐4</b> よくできた　<b>⭐3</b> まあまあ　<b>⭐2</b> すこし　<b>⭐1</b> むずかしかった
   </div>
   <div id="p1">
@@ -83,7 +83,7 @@ function render(){
     h += '<div class="u' + (d ? ' done' : '') + '"><h3>' + (d ? '✅ ' : '') + u.id + '. ' + u.title + '</h3><div class="jp">「' + u.jp + '」</div>' +
       ['k', 'm'].map(function(t){
         return '<div class="q"><span class="tag ' + (t === 'k' ? 'tk' : 'tm') + '">' + (t === 'k' ? 'わかった・できた' : 'すすんで やった') + '</span>' + (t === 'k' ? u.qk : u.qm) + '</div><div class="st">' +
-          [1, 2, 3, 4, 5].map(function(v){ return '<button type="button" class="' + (r[t] === v ? 'on' : '') + '" data-u="' + u.id + '" data-t="' + t + '" data-v="' + v + '"><span>' + (r[t] >= v ? '⭐' : '☆') + '</span><small>' + v + '</small></button>'; }).join('') + '</div>';
+          [5, 4, 3, 2, 1].map(function(v){ return '<button type="button" class="' + (r[t] === v ? 'on' : '') + '" data-u="' + u.id + '" data-t="' + t + '" data-v="' + v + '"><span>' + (r[t] === v ? '⭐' : '☆') + '</span><small>' + v + ' ' + LAB[v] + '</small></button>'; }).join('') + '</div>';
       }).join('') + '</div>';
   });
   document.getElementById('units').innerHTML = h;

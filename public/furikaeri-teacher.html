@@ -87,7 +87,7 @@ function save(){
 function textOf(n){ var x = F.assign[n]; return x && U[x.a] && U[x.b] ? U[x.a].ks + 'また、' + U[x.b].ms : ''; }
 function chips(list, r, t, cl){ return list.map(function(i){ return '<span class="chip ' + cl + '">' + i + '.' + U[i].title.replace(/[！!.]/g, '') + '⭐' + r[i][t] + (curPk[t].indexOf(i) >= 0 ? '🌟' : '') + '</span>'; }).join(''); }
 function render(){
-  var ns = nums(), cnt = {}, h = '<tr><th>番号</th><th>回答</th><th>知・技 上位5</th><th>意欲 上位5</th><th>知・技の単元（一つ目）</th><th>意欲の単元（二つ目）</th><th>所見（プレビュー）</th><th>じゆうきじゅつ</th></tr>';
+  var ns = nums(), cnt = {}, h = '<tr><th>番号</th><th>回答</th><th>知・技 上位5</th><th>意欲 上位5</th><th>知・技の単元（一つ目）</th><th>意欲の単元（二つ目）</th><th>所見（プレビュー）</th><th>自由記述</th></tr>';
   ns.forEach(function(n){ var x = F.assign[n]; if(x) cnt[x.a + '-' + x.b] = (cnt[x.a + '-' + x.b] || 0) + 1; });
   var dupN = 0;
   ns.forEach(function(n){
@@ -109,7 +109,7 @@ document.getElementById('auto').onclick = function(){ if(!nums().length) return;
 document.getElementById('reload').onclick = load;
 function q(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
 document.getElementById('csv').onclick = function(){
-  var lines = [['番号', '一つ目', '二つ目', '文面', 'じゆうきじゅつ'].map(q).join(',')];
+  var lines = [['番号', '一つ目', '二つ目', '文面', '自由記述'].map(q).join(',')];
   nums().forEach(function(n){ var x = F.assign[n]; if(x) lines.push([n, U[x.a].kid, U[x.b].mid, textOf(n), F.stu[n].t || ''].map(q).join(',')); });
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' })); a.download = 'shoken_3-' + cls + '.csv'; a.click();
 };
@@ -148,8 +148,8 @@ document.getElementById('xl').onclick = function(){
     ws2[R({ r: q, c: 5 })] = { t: 'n', f: 'LEN(E' + qq + ')', v: b ? (t1 + 'また、' + t2).length : 0 };
   }
   ws2['!ref'] = 'A1:F' + (maxN + 1); ws2['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 50 }, { wch: 50 }, { wch: 80 }, { wch: 8 }];
-  /* シート3: ふりかえりの けっか（⭐と じゆうきじゅつ。ほぞん用） */
-  var rows = [['番号'].concat(FK_UNITS.map(function(u){ return u.id + '.' + u.title + ' 知・技⭐'; }), FK_UNITS.map(function(u){ return u.id + '.' + u.title + ' 意欲⭐'; }), ['とくによくできた', 'とくにがんばった', 'じゆうきじゅつ'])];
+  /* シート3: ふりかえりの けっか（⭐と 自由記述。ほぞん用） */
+  var rows = [['番号'].concat(FK_UNITS.map(function(u){ return u.id + '.' + u.title + ' 知・技⭐'; }), FK_UNITS.map(function(u){ return u.id + '.' + u.title + ' 意欲⭐'; }), ['とくによくできた', 'とくにがんばった', '自由記述'])];
   nums().forEach(function(k){ var s = F.stu[k], r = s.r || {}, p = s.pk || {};
     rows.push([k].concat(FK_UNITS.map(function(u){ return (r[u.id] || {}).k || ''; }), FK_UNITS.map(function(u){ return (r[u.id] || {}).m || ''; }), [(p.k || []).map(function(i){ return U[i] ? U[i].title : i; }).join('、'), (p.m || []).map(function(i){ return U[i] ? U[i].title : i; }).join('、'), s.t || ''])); });
   var wb = XLSX.utils.book_new();

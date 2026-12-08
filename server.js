@@ -315,6 +315,7 @@ if(!cardEx.shops) cardEx.shops = {};
 if(!cardEx.deals) cardEx.deals = {};
 if(!cardEx.modes) cardEx.modes = {};
 if(!cardEx.gacha) cardEx.gacha = {};
+if(!cardEx.reflects) cardEx.reflects = {};
 function cardModeOf(room){ return cardEx.modes[room] === 'free' ? 'free' : 'material'; }
 let cardExTimer = null;
 function saveCardExNow(){
@@ -529,10 +530,10 @@ function sbHeaders(extra){
 }
 function cardStoreRows(){
   const rooms = {};
-  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
+  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardEx.reflects, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
   const rows = {};
   Object.keys(rooms).forEach(function(r){
-    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {} };
+    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {}, reflects: (cardEx.reflects || {})[r] || {} };
     if(cardShares[r]) rows['sh:' + r] = cardShares[r];
   });
   return rows;
@@ -544,13 +545,13 @@ async function cardStoreLoad(){
     if(!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
     const rows = await res.json();
     if(rows.length){
-      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {} }; cardShares = {};
+      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {}, reflects: {} }; cardShares = {};
       rows.forEach(function(row){
         const room = row.k.slice(3), v = row.v || {};
         if(row.k.indexOf('ex:') === 0){
           cardEx.shops[room] = v.shops || {}; cardEx.deals[room] = v.deals || []; cardEx.saves[room] = v.saves || {};
           if(v.mode) cardEx.modes[room] = v.mode;
-          cardEx.gacha[room] = v.gacha || {};
+          cardEx.gacha[room] = v.gacha || {}; cardEx.reflects[room] = v.reflects || {};
         }else if(row.k.indexOf('sh:') === 0){ cardShares[room] = v; }
         sbSig[row.k] = JSON.stringify(v);
       });
@@ -3121,6 +3122,43 @@ const server = http.createServer(function(req, res){
       inventory: inventory,
       mode: cardModeOf(room)
     });
+    return;
+  }
+  /* ふりかえり: 1にち 1かい（なんど でも おくりなおせる）。せいとごと・ひづけごとに とっておく */
+  if(req.method === 'POST' && url === '/api/card/reflect'){
+    readJsonBody(req, function(body){
+      const label = body && typeof body.me === 'string' ? body.me.trim().slice(0, 12) : '';
+      if(!label){ sendJson(res, 400, { error: 'invalid' }); return; }
+      const room = normalizeRoom(body.room), key = cardKey(label);
+      const sc = body.scores || {};
+      const score = function(v){ v = parseInt(v, 10); return v >= 1 && v <= 3 ? v : 0; };
+      const can = Array.isArray(body.can) ? body.can.map(function(x){ return String(x).slice(0, 20); }).slice(0, 12) : [];
+      const text = String(body.text || '').replace(/[\r\n]+/g, ' ').slice(0, 80);
+      if(!cardEx.reflects[room]) cardEx.reflects[room] = {};
+      if(!cardEx.reflects[room][key]) cardEx.reflects[room][key] = {};
+      const day = cardDayOf(Date.now());
+      cardEx.reflects[room][key][day] = { label: label, say: score(sc.say), talk: score(sc.talk), fun: score(sc.fun), can: can, text: text, at: Date.now() };
+      /* ふるい ひづけは 60にちぶんだけ */
+      Object.keys(cardEx.reflects[room][key]).forEach(function(d){ if(Number(d) < day - 60) delete cardEx.reflects[room][key][d]; });
+      saveCardEx();
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+  if(req.method === 'GET' && url === '/api/card/reflect'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room')), key = cardKey(getQueryParam(queryString, 'me'));
+    const r = (((cardEx.reflects || {})[room] || {})[key] || {})[cardDayOf(Date.now())] || null;
+    sendJson(res, 200, { reflect: r });
+    return;
+  }
+  if(req.method === 'GET' && url === '/api/card/reflect/all'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room'));
+    const qd = parseInt(getQueryParam(queryString, 'day'), 10), day = isNaN(qd) ? cardDayOf(Date.now()) : qd;
+    const m = (cardEx.reflects || {})[room] || {};
+    const list = Object.keys(m).filter(function(k){ return m[k][day]; }).map(function(k){ return Object.assign({ meKey: k }, m[k][day]); });
+    const days = {};
+    Object.keys(m).forEach(function(k){ Object.keys(m[k]).forEach(function(d){ days[d] = (days[d] || 0) + 1; }); });
+    sendJson(res, 200, { room: room, day: day, today: cardDayOf(Date.now()), list: list, days: days });
     return;
   }
   if(req.method === 'GET' && url === '/api/card/keepalive'){

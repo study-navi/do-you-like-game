@@ -140,6 +140,14 @@
   .show-row .dot { font-size: 14px; padding: 3px 10px 3px 4px; }
   .show-row .dot i { width: 18px; height: 18px; }
   .spk { border: none; background: #EEEDFE; color: #534AB7; width: 40px; height: 40px; border-radius: 50%; font-size: 18px; cursor: pointer; flex: 0 0 auto; }
+  .rf-q { background: #F8F7F2; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+  .rf-t { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
+  .rf-row { display: flex; gap: 8px; }
+  .rf-face { flex: 1; border: 3px solid #D3D1C7; background: #fff; border-radius: 14px; padding: 8px 4px; cursor: pointer; font-family: inherit; }
+  .rf-face span { display: block; font-size: 34px; line-height: 1.2; } .rf-face small { font-size: 12px; color: #5F5E5A; }
+  .rf-face.on { border-color: #534AB7; background: #EEEDFE; }
+  .rf-can { display: block; padding: 8px 10px; margin: 4px 0; border: 2px solid #D3D1C7; border-radius: 10px; background: #fff; font-size: 15px; cursor: pointer; }
+  .rf-can.on { border-color: #3B6D11; background: #F3F8E4; } .rf-can input { width: 18px; height: 18px; vertical-align: -3px; }
   .intro-card { background: #FFF7E3; border: 3px solid #BA7517; border-radius: 16px; padding: 12px; margin-bottom: 12px; text-align: center; }
   .intro-chip { display: flex; justify-content: center; }
   .intro-chip .st-chip { transform: scale(1.4); margin: 14px 0 10px; }
@@ -317,6 +325,7 @@
         <button class="tbtn" id="showBtn" style="background:#E1F5EE;color:#0F6E56">👀 ともだちに みせる</button>
         <button class="tbtn" id="shareBtn" style="background:#FAEEDA;color:#854F0B">📤 クラスに おくる</button>
         <button class="tbtn" id="galBtn" style="background:#FBEAF0;color:#993556">📥 みんなの カード</button>
+        <button class="tbtn" id="rfBtn" style="background:#EEEDFE;color:#534AB7">📝 ふりかえり</button>
         <button class="tbtn main" id="saveBtn">💾 がぞうを ほぞん</button>
         <button class="tbtn" id="printBtn">🖨 いんさつ</button>
         <button class="tbtn danger" id="clearBtn">🗑 ぜんぶ けす</button>
@@ -392,6 +401,14 @@
     <button class="tbtn main" id="claimYes" style="padding:12px 20px">はい、わたしの カード</button>
     <button class="tbtn" id="claimNo" style="padding:12px 20px">ちがう（ばんごうを えらびなおす）</button>
   </div>
+</div></div>
+
+<div class="overlay" id="rfOv" style="z-index:75"><div class="sheet share-sheet" style="max-width:520px">
+  <div class="sheet-head"><h3>📝 ふりかえり</h3><button class="xbtn" id="rfClose">✕ とじる</button></div>
+  <div class="big-note" id="rfWho" style="text-align:center;font-weight:700;margin:4px 0 10px"></div>
+  <div id="rfBody"></div>
+  <button class="tbtn main" id="rfGo" style="width:100%;padding:14px;font-size:17px;margin-top:12px">📝 せんせいに おくる</button>
+  <div class="hint" id="rfMsg" style="margin-top:8px;text-align:center"></div>
 </div></div>
 
 <div class="overlay" id="shareOv"><div class="sheet share-sheet">
@@ -1157,6 +1174,52 @@ document.getElementById('showClose').addEventListener('click', function(){ intro
     speak(['This is for you.', 'Thank you.', "You're welcome."][i]);
     setGiveStep(i + 1 > 2 ? 3 : i + 1);
   });
+});
+/* ---------- ふりかえり（きょうの じゅぎょうを デジタルで ふりかえる） ---------- */
+var RF_Q = [['say', 'えいごで いえたかな？'], ['talk', 'ともだちと こうりゅう できたかな？'], ['fun', 'たのしかったかな？']];
+var RF_CAN = [['howmany', '「How many?」と きけた'], ['give', '「This is for you.」と わたせた'], ['thanks', '「Thank you.」と いえた'], ['intro', 'じぶんの カードを えいごで しょうかいできた'], ['alt', 'ALTの せんせいと はなせた']];
+var rf = { scores: { say: 0, talk: 0, fun: 0 }, can: {}, text: '' };
+function rfRender(){
+  var h = '';
+  RF_Q.forEach(function(q){
+    h += '<div class="rf-q"><div class="rf-t">' + q[1] + '</div><div class="rf-row">' +
+      [[3, '😆', 'とても'], [2, '🙂', 'まあまあ'], [1, '😢', 'もうすこし']].map(function(o){
+        return '<button type="button" class="rf-face' + (rf.scores[q[0]] === o[0] ? ' on' : '') + '" data-rfq="' + q[0] + '" data-rfv="' + o[0] + '"><span>' + o[1] + '</span><small>' + o[2] + '</small></button>';
+      }).join('') + '</div></div>';
+  });
+  h += '<div class="rf-q"><div class="rf-t">できた ことに ✔ を つけよう</div>' + RF_CAN.map(function(c){
+    return '<label class="rf-can' + (rf.can[c[0]] ? ' on' : '') + '"><input type="checkbox" data-rfc="' + c[0] + '"' + (rf.can[c[0]] ? ' checked' : '') + '> ' + c[1] + '</label>';
+  }).join('') + '</div>';
+  h += '<div class="rf-q"><div class="rf-t">ひとこと（がんばった こと・きづいた こと）</div><textarea id="rfText" maxlength="80" rows="2" style="width:100%;font-size:16px;padding:8px;border:2px solid #D3D1C7;border-radius:10px;font-family:inherit">' + escapeHtml(rf.text) + '</textarea></div>';
+  document.getElementById('rfBody').innerHTML = h;
+}
+document.getElementById('rfBtn').addEventListener('click', function(){
+  if(!idReady() || isAlt()){ toast('さきに コードと なまえを いれて「きめる」を おしてね'); return; }
+  document.getElementById('rfWho').textContent = '👤 ' + idText();
+  document.getElementById('rfMsg').textContent = '';
+  rf = { scores: { say: 0, talk: 0, fun: 0 }, can: {}, text: '' }; rfRender();
+  document.getElementById('rfOv').className = 'overlay on';
+  fetch('/api/card/reflect?room=' + encodeURIComponent(ex.room) + '&me=' + encodeURIComponent(ex.me)).then(function(r){ return r.json(); }).then(function(d){
+    if(!d.reflect) return;
+    rf.scores = { say: d.reflect.say || 0, talk: d.reflect.talk || 0, fun: d.reflect.fun || 0 }; rf.can = {}; (d.reflect.can || []).forEach(function(c){ rf.can[c] = 1; }); rf.text = d.reflect.text || '';
+    rfRender(); document.getElementById('rfMsg').textContent = '✔ きょうは もう おくったよ（なおして おくりなおしも できるよ）';
+  }).catch(function(){});
+});
+document.getElementById('rfClose').addEventListener('click', function(){ document.getElementById('rfOv').className = 'overlay'; });
+document.getElementById('rfBody').addEventListener('click', function(ev){
+  var t = ev.target; while(t && t !== this && !(t.dataset && t.dataset.rfq)) t = t.parentNode;
+  if(t && t.dataset && t.dataset.rfq){ rf.text = (document.getElementById('rfText') || {}).value || rf.text; rf.scores[t.dataset.rfq] = parseInt(t.dataset.rfv, 10); rfRender(); }
+});
+document.getElementById('rfBody').addEventListener('change', function(ev){
+  var c = ev.target && ev.target.dataset && ev.target.dataset.rfc; if(!c) return;
+  rf.text = (document.getElementById('rfText') || {}).value || rf.text; rf.can[c] = ev.target.checked ? 1 : 0; rfRender();
+});
+document.getElementById('rfGo').addEventListener('click', function(){
+  var txt = (document.getElementById('rfText') || {}).value || '';
+  if(!rf.scores.say || !rf.scores.talk || !rf.scores.fun){ document.getElementById('rfMsg').textContent = '3つの しつもんに、かおを えらんでね'; return; }
+  exApi('/api/card/reflect', { room: ex.room, me: ex.me, scores: rf.scores, can: Object.keys(rf.can).filter(function(k){ return rf.can[k]; }), text: txt })
+    .then(function(){ document.getElementById('rfMsg').textContent = '✅ おくったよ！ ありがとう'; toast('ふりかえりを おくったよ'); })
+    .catch(function(){ document.getElementById('rfMsg').textContent = '⚠️ おくれなかったよ。もういちど おしてね'; });
 });
 /* ---------- クラスに おくる / みんなの カード ---------- */
 function getRoom(){

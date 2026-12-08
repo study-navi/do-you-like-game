@@ -316,6 +316,7 @@ if(!cardEx.deals) cardEx.deals = {};
 if(!cardEx.modes) cardEx.modes = {};
 if(!cardEx.gacha) cardEx.gacha = {};
 if(!cardEx.reflects) cardEx.reflects = {};
+if(!cardEx.fk) cardEx.fk = {};
 function cardModeOf(room){ return cardEx.modes[room] === 'free' ? 'free' : 'material'; }
 let cardExTimer = null;
 function saveCardExNow(){
@@ -530,10 +531,10 @@ function sbHeaders(extra){
 }
 function cardStoreRows(){
   const rooms = {};
-  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardEx.reflects, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
+  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardEx.reflects, cardEx.fk, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
   const rows = {};
   Object.keys(rooms).forEach(function(r){
-    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {}, reflects: (cardEx.reflects || {})[r] || {} };
+    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {}, reflects: (cardEx.reflects || {})[r] || {}, fk: (cardEx.fk || {})[r] || null };
     if(cardShares[r]) rows['sh:' + r] = cardShares[r];
   });
   return rows;
@@ -545,13 +546,13 @@ async function cardStoreLoad(){
     if(!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
     const rows = await res.json();
     if(rows.length){
-      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {}, reflects: {} }; cardShares = {};
+      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {}, reflects: {}, fk: {} }; cardShares = {};
       rows.forEach(function(row){
         const room = row.k.slice(3), v = row.v || {};
         if(row.k.indexOf('ex:') === 0){
           cardEx.shops[room] = v.shops || {}; cardEx.deals[room] = v.deals || []; cardEx.saves[room] = v.saves || {};
           if(v.mode) cardEx.modes[room] = v.mode;
-          cardEx.gacha[room] = v.gacha || {}; cardEx.reflects[room] = v.reflects || {};
+          cardEx.gacha[room] = v.gacha || {}; cardEx.reflects[room] = v.reflects || {}; if(v.fk) cardEx.fk[room] = v.fk;
         }else if(row.k.indexOf('sh:') === 0){ cardShares[room] = v; }
         sbSig[row.k] = JSON.stringify(v);
       });
@@ -3124,6 +3125,46 @@ const server = http.createServer(function(req, res){
     });
     return;
   }
+  /* 1ねんかんの ふりかえり（たんげんべつ 5だんかい）。fk[room] = { stu:{ばんごう:{r:{たんげん:{k,m}},at}}, assign:{ばんごう:{a,b}} } */
+  if(req.method === 'POST' && url === '/api/fk/save'){
+    readJsonBody(req, function(body){
+      const num = parseInt(body && body.num, 10), room = normalizeRoom(body && body.room);
+      if(!(num >= 1 && num <= 60)){ sendJson(res, 400, { error: 'invalid' }); return; }
+      const r = {}, src = (body.r && typeof body.r === 'object') ? body.r : {};
+      Object.keys(src).slice(0, 30).forEach(function(u){
+        const k = parseInt(src[u] && src[u].k, 10) || 0, m = parseInt(src[u] && src[u].m, 10) || 0;
+        if(/^\d{1,2}$/.test(u) && (k >= 1 && k <= 5 || m >= 1 && m <= 5)) r[u] = { k: k >= 1 && k <= 5 ? k : 0, m: m >= 1 && m <= 5 ? m : 0 };
+      });
+      if(!cardEx.fk[room]) cardEx.fk[room] = { stu: {}, assign: {} };
+      cardEx.fk[room].stu[num] = { r: r, at: Date.now() };
+      saveCardEx();
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+  if(req.method === 'GET' && url === '/api/fk/mine'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room')), num = parseInt(getQueryParam(queryString, 'num'), 10);
+    const f = (cardEx.fk || {})[room];
+    sendJson(res, 200, { mine: f && f.stu[num] || null });
+    return;
+  }
+  if(req.method === 'GET' && url === '/api/fk/all'){
+    const f = (cardEx.fk || {})[normalizeRoom(getQueryParam(queryString, 'room'))] || { stu: {}, assign: {} };
+    sendJson(res, 200, f);
+    return;
+  }
+  if(req.method === 'POST' && url === '/api/fk/assign'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room), a = {};
+      Object.keys((body && body.assign) || {}).slice(0, 60).forEach(function(n){
+        const x = body.assign[n]; if(x && parseInt(x.a, 10) > 0 && parseInt(x.b, 10) > 0) a[parseInt(n, 10)] = { a: parseInt(x.a, 10), b: parseInt(x.b, 10) };
+      });
+      if(!cardEx.fk[room]) cardEx.fk[room] = { stu: {}, assign: {} };
+      cardEx.fk[room].assign = a; saveCardEx();
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
   /* ふりかえり: 1にち 1かい（なんど でも おくりなおせる）。せいとごと・ひづけごとに とっておく */
   if(req.method === 'POST' && url === '/api/card/reflect'){
     readJsonBody(req, function(body){
@@ -3312,6 +3353,11 @@ const server = http.createServer(function(req, res){
       };
     }).sort(function(a, b){ return String(a.label).localeCompare(String(b.label), 'ja', { numeric: true }); });
     sendJson(res, 200, { room: room, students: students, mode: cardModeOf(room) });
+    return;
+  }
+  if(req.method === 'GET' && (url === '/furikaeri' || url === '/furikaeri-teacher' || url === '/fk-data.js')){
+    const f = url === '/furikaeri' ? 'furikaeri.html' : url === '/furikaeri-teacher' ? 'furikaeri-teacher.html' : 'fk-data.js';
+    serveFile(res, path.join(PUBLIC_DIR, f), f.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'text/html; charset=utf-8');
     return;
   }
   if(req.method === 'GET' && url === '/card-teacher'){

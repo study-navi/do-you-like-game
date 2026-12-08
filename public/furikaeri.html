@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>えいごの ふりかえり</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:"Hiragino Maru Gothic ProN","Meiryo",sans-serif;background:#F3F7FB;color:#2C2C2A;font-size:17px}
+.wrap{max-width:720px;margin:0 auto;padding:12px}
+h1{font-size:22px;margin:6px 0;text-align:center}
+.sub{text-align:center;color:#5F5E5A;font-size:14px;margin-bottom:10px}
+.card{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.pk{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.pk button{min-width:48px;height:48px;border:3px solid #D3D1C7;background:#fff;border-radius:12px;font-size:18px;font-weight:700;font-family:inherit}
+.pk button.sel{background:#185FA5;color:#fff;border-color:#185FA5}
+.lab{font-weight:800;margin-top:8px}
+.go{width:100%;padding:14px;font-size:19px;font-weight:800;border:0;border-radius:14px;background:#185FA5;color:#fff;font-family:inherit}
+.go.green{background:#3B6D11}
+.u{border:3px solid #E5E2D6;border-radius:16px;padding:12px;margin-bottom:12px;background:#fff}
+.u.done{border-color:#3B6D11;background:#F6FBEC}
+.u h3{margin:0 0 2px;font-size:19px}
+.u .jp{color:#5F5E5A;font-size:14px;margin-bottom:8px}
+.q{margin:10px 0 4px;font-weight:700;line-height:1.5}
+.q .tag{display:inline-block;font-size:12px;color:#fff;border-radius:8px;padding:1px 8px;margin-right:6px;vertical-align:1px}
+.tk{background:#185FA5}.tm{background:#D85A30}
+.st{display:flex;gap:6px}
+.st button{flex:1;border:3px solid #D3D1C7;background:#fff;border-radius:12px;padding:6px 0;font-family:inherit}
+.st button span{display:block;font-size:26px;line-height:1.2}
+.st button small{display:block;font-size:11px;color:#5F5E5A}
+.st button.on{border-color:#EF9F27;background:#FFF4D6}
+.bar{position:sticky;bottom:0;background:#F3F7FB;padding:8px 0}
+.prog{text-align:center;font-weight:700;margin-bottom:6px}
+.msg{text-align:center;margin-top:6px;min-height:22px;font-weight:700}
+</style></head><body><div class="wrap">
+<h1>📝 えいごの ふりかえり</h1>
+<div class="sub">これまでの べんきょうを おもいだして えらぼう</div>
+<div class="card" id="idBox">
+  <div class="lab">なんくみ？</div><div class="pk" id="pkC"></div>
+  <div class="lab">しゅっせきばんごう</div><div class="pk" id="pkN"></div>
+  <button class="go" id="start">はじめる ▶</button>
+</div>
+<div id="main" style="display:none">
+  <div class="card" style="text-align:center"><b id="who"></b>　<button id="chg" style="font-family:inherit;padding:4px 10px">かえる</button></div>
+  <div class="card" style="font-size:15px;line-height:1.6">
+    ⭐の かずで こたえてね。<br>
+    <b>⭐5</b> とても よくできた　<b>⭐4</b> よくできた　<b>⭐3</b> まあまあ　<b>⭐2</b> すこし　<b>⭐1</b> むずかしかった
+  </div>
+  <div id="units"></div>
+  <div class="bar"><div class="prog" id="prog"></div><button class="go green" id="send">✅ ふりかえりを おくる</button><div class="msg" id="msg"></div></div>
+</div>
+</div>
+<script src="/fk-data.js"></script>
+<script>
+(function(){
+var LAB = { 5: 'とても', 4: 'よく', 3: 'まあまあ', 2: 'すこし', 1: 'むずかしい' };
+var cls = 0, num = 0, data = {}, dirty = false;
+try{ cls = parseInt(localStorage.getItem('fk_cls'), 10) || 0; num = parseInt(localStorage.getItem('fk_num'), 10) || 0; }catch(e){}
+function room(){ return '3-' + cls; }
+function mkPick(id, n, get, set){
+  var b = document.getElementById(id); b.innerHTML = '';
+  for(var i = 1; i <= n; i++){ (function(v){ var x = document.createElement('button'); x.type = 'button'; x.textContent = v; x.className = get() === v ? 'sel' : '';
+    x.onclick = function(){ set(v); Array.prototype.forEach.call(b.children, function(c){ c.className = parseInt(c.textContent, 10) === v ? 'sel' : ''; }); }; b.appendChild(x); })(i); }
+}
+mkPick('pkC', 3, function(){ return cls; }, function(v){ cls = v; });
+mkPick('pkN', 40, function(){ return num; }, function(v){ num = v; });
+function done(u){ var r = data[u.id]; return r && r.k && r.m; }
+function render(){
+  var h = '', n = 0;
+  FK_UNITS.forEach(function(u){
+    var r = data[u.id] || {}, d = r.k && r.m; if(d) n++;
+    h += '<div class="u' + (d ? ' done' : '') + '"><h3>' + (d ? '✅ ' : '') + u.id + '. ' + u.title + '</h3><div class="jp">「' + u.jp + '」</div>' +
+      ['k', 'm'].map(function(t){
+        return '<div class="q"><span class="tag ' + (t === 'k' ? 'tk' : 'tm') + '">' + (t === 'k' ? 'わかった・できた' : 'すすんで やった') + '</span>' + (t === 'k' ? u.qk : u.qm) + '</div><div class="st">' +
+          [1, 2, 3, 4, 5].map(function(v){ return '<button type="button" class="' + (r[t] === v ? 'on' : '') + '" data-u="' + u.id + '" data-t="' + t + '" data-v="' + v + '"><span>' + (r[t] >= v ? '⭐' : '☆') + '</span><small>' + v + '</small></button>'; }).join('') + '</div>';
+      }).join('') + '</div>';
+  });
+  document.getElementById('units').innerHTML = h;
+  document.getElementById('prog').textContent = n + ' / ' + FK_UNITS.length + ' たんげん えらんだよ';
+}
+document.getElementById('units').addEventListener('click', function(ev){
+  var t = ev.target; while(t && t !== this && !(t.dataset && t.dataset.u)) t = t.parentNode;
+  if(!t || !t.dataset || !t.dataset.u) return;
+  var id = t.dataset.u; data[id] = data[id] || { k: 0, m: 0 }; data[id][t.dataset.t] = parseInt(t.dataset.v, 10); dirty = true;
+  var y = window.pageYOffset; render(); window.scrollTo(0, y);
+  document.getElementById('msg').textContent = '';
+});
+function load(){
+  return fetch('/api/fk/mine?room=' + room() + '&num=' + num).then(function(r){ return r.json(); }).then(function(d){
+    data = {}; if(d.mine && d.mine.r) Object.keys(d.mine.r).forEach(function(k){ data[k] = d.mine.r[k]; });
+  }).catch(function(){});
+}
+document.getElementById('start').onclick = function(){
+  if(!cls || !num){ alert('なんくみと ばんごうを えらんでね'); return; }
+  try{ localStorage.setItem('fk_cls', cls); localStorage.setItem('fk_num', num); }catch(e){}
+  load().then(function(){
+    document.getElementById('idBox').style.display = 'none'; document.getElementById('main').style.display = '';
+    document.getElementById('who').textContent = '3ねん ' + cls + 'くみ  ' + num + 'ばん'; render();
+  });
+};
+document.getElementById('chg').onclick = function(){
+  if(dirty && !confirm('おくっていない ところが あるよ。かえても いい？')) return;
+  document.getElementById('idBox').style.display = ''; document.getElementById('main').style.display = 'none'; dirty = false;
+};
+document.getElementById('send').onclick = function(){
+  var m = document.getElementById('msg');
+  fetch('/api/fk/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room(), num: num, r: data }) })
+    .then(function(r){ if(!r.ok) throw 0; dirty = false; var n = FK_UNITS.filter(done).length;
+      m.textContent = n === FK_UNITS.length ? '✅ ぜんぶ おくったよ！ ありがとう' : '✅ おくったよ（のこり ' + (FK_UNITS.length - n) + 'たんげん。あとで つづきも できるよ）'; })
+    .catch(function(){ m.textContent = '⚠️ おくれなかったよ。もういちど おしてね'; });
+};
+if(cls && num) document.getElementById('start').click();
+})();
+</script></body></html>

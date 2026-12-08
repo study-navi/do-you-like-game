@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ふりかえり 先生用（所見）</title>
+<style>
+body{margin:0;font-family:"Hiragino Sans","Meiryo",sans-serif;background:#F3F7FB;color:#2C2C2A;font-size:14px}
+.wrap{max-width:1200px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+button{font-family:inherit;font-size:14px;padding:8px 12px;border:0;border-radius:8px;background:#185FA5;color:#fff;cursor:pointer}
+button.g{background:#888}button.on{background:#3B6D11}
+table{border-collapse:collapse;width:100%;background:#fff}
+th,td{border:1px solid #D3D1C7;padding:6px;vertical-align:top;font-size:13px}
+th{background:#E6F1FB;position:sticky;top:0}
+.chip{display:inline-block;background:#E6F1FB;border-radius:8px;padding:1px 6px;margin:1px;font-size:12px}
+.chipm{background:#FAECE7}
+.dup{background:#FCEBEB}.warn{color:#A32D2D;font-weight:700}
+.txt{font-size:12px;line-height:1.5;color:#444}
+select{font-size:13px;padding:3px}
+.note{background:#fff;border-radius:10px;padding:10px;margin:8px 0;line-height:1.7}
+</style></head><body><div class="wrap">
+<h1>📝 ふりかえり → 所見の文の組み合わせ（外国語 3年）</h1>
+<div class="bar">
+  <span>クラス:</span><span id="cls"></span>
+  <button id="reload" class="g">🔄 こうしん</button>
+  <button id="auto">⚙ 自動で わりあて（かぶりなし）</button>
+  <button id="csv" class="g">⬇ CSV（番号・一つ目・二つ目・文面）</button>
+  <button id="cp" class="g">📋 文面を コピー</button>
+  <span id="sum"></span>
+</div>
+<div class="note">
+  各児童について、<b>知識・技能が高い単元の上位5つ</b>と、<b>意欲が高い単元の上位5つ</b>を出します。所見は「知・技の文（単元A）＋また、＋思・態の文（単元B）」で、<b>AとBは別の単元</b>、かつ<b>クラス内で（A,B）の組み合わせが重ならない</b>ように自動で割り当てます。割り当ては下の表で手直しできます（赤い行＝組み合わせがかぶっています）。<br>
+  番号の数字は、お持ちのExcelの「一つ目・二つ目」と同じです（知・技＝奇数、思・態＝偶数）。
+</div>
+<div style="overflow-x:auto"><table id="tbl"></table></div>
+</div>
+<script src="/fk-data.js"></script>
+<script>
+(function(){
+var U = {}; FK_UNITS.forEach(function(u){ U[u.id] = u; });
+var cls = 0, F = { stu: {}, assign: {} }, saveT = null;
+function room(){ return '3-' + cls; }
+(function(){ var s = document.getElementById('cls'); [1, 2, 3].forEach(function(c){ var b = document.createElement('button'); b.textContent = c + '組'; b.className = 'g'; b.id = 'c' + c; b.onclick = function(){ cls = c; [1, 2, 3].forEach(function(x){ document.getElementById('c' + x).className = x === c ? 'on' : 'g'; }); try{ localStorage.setItem('fkt_cls', c); }catch(e){} load(); }; s.appendChild(b); }); })();
+function ranks(r){
+  var ids = Object.keys(r).map(Number).filter(function(i){ return U[i]; });
+  var K = ids.filter(function(i){ return r[i].k > 0; }).sort(function(a, b){ return r[b].k - r[a].k || (r[a].m || 9) - (r[b].m || 9) || a - b; }).slice(0, 5);
+  var M = ids.filter(function(i){ return r[i].m > 0; }).sort(function(a, b){ return r[b].m - r[a].m || (r[a].k || 9) - (r[b].k || 9) || a - b; }).slice(0, 5);
+  return { K: K, M: M };
+}
+function nums(){ return Object.keys(F.stu).map(Number).sort(function(a, b){ return a - b; }); }
+function load(){
+  fetch('/api/fk/all?room=' + room()).then(function(r){ return r.json(); }).then(function(d){ F = { stu: d.stu || {}, assign: d.assign || {} }; render(); });
+}
+function cands(n){
+  var r = F.stu[n].r, rk = ranks(r), out = [];
+  rk.K.forEach(function(a){ rk.M.forEach(function(b){ if(a !== b) out.push({ a: a, b: b, s: r[a].k + r[b].m, top: true }); }); });
+  out.sort(function(x, y){ return y.s - x.s; });
+  return out;
+}
+function wide(n){
+  var r = F.stu[n].r, ids = Object.keys(r).map(Number).filter(function(i){ return U[i]; }), out = [];
+  ids.forEach(function(a){ ids.forEach(function(b){ if(a !== b && r[a].k > 0 && r[b].m > 0) out.push({ a: a, b: b, s: r[a].k + r[b].m }); }); });
+  /* くわえて ぜんたんげんの くみあわせ（かいとうが すくない こ） */
+  FK_UNITS.forEach(function(x){ FK_UNITS.forEach(function(y){ if(x.id !== y.id && !out.some(function(o){ return o.a === x.id && o.b === y.id; })) out.push({ a: x.id, b: y.id, s: 0 }); }); });
+  out.sort(function(x, y){ return y.s - x.s; });
+  return out;
+}
+function auto(){
+  var order = nums().sort(function(a, b){ return cands(a).length - cands(b).length || a - b; }), used = {}, asg = {};
+  order.forEach(function(n){
+    var c = cands(n).concat(wide(n)), pick = null;
+    for(var i = 0; i < c.length; i++){ if(!used[c[i].a + '-' + c[i].b]){ pick = c[i]; break; } }
+    if(pick){ used[pick.a + '-' + pick.b] = 1; asg[n] = { a: pick.a, b: pick.b }; }
+  });
+  F.assign = asg; save(); render();
+}
+function save(){
+  clearTimeout(saveT); saveT = setTimeout(function(){
+    fetch('/api/fk/assign', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: room(), assign: F.assign }) });
+  }, 400);
+}
+function textOf(n){ var x = F.assign[n]; return x && U[x.a] && U[x.b] ? U[x.a].ks + 'また、' + U[x.b].ms : ''; }
+function chips(list, r, t, cl){ return list.map(function(i){ return '<span class="chip ' + cl + '">' + i + '.' + U[i].title.replace(/[！!.]/g, '') + '⭐' + r[i][t] + '</span>'; }).join(''); }
+function render(){
+  var ns = nums(), cnt = {}, h = '<tr><th>番号</th><th>回答</th><th>知・技 上位5</th><th>意欲 上位5</th><th>知・技の単元（一つ目）</th><th>意欲の単元（二つ目）</th><th>所見（プレビュー）</th></tr>';
+  ns.forEach(function(n){ var x = F.assign[n]; if(x) cnt[x.a + '-' + x.b] = (cnt[x.a + '-' + x.b] || 0) + 1; });
+  var dupN = 0;
+  ns.forEach(function(n){
+    var r = F.stu[n].r, rk = ranks(r), x = F.assign[n] || {}, d = x.a && cnt[x.a + '-' + x.b] > 1, ans = FK_UNITS.filter(function(u){ return r[u.id] && r[u.id].k && r[u.id].m; }).length;
+    if(d) dupN++;
+    var outTop = x.a && (rk.K.indexOf(x.a) < 0 || rk.M.indexOf(x.b) < 0);
+    function sel(t, v){ return '<select data-n="' + n + '" data-t="' + t + '"><option value="">—</option>' + FK_UNITS.map(function(u){ return '<option value="' + u.id + '"' + (v === u.id ? ' selected' : '') + '>' + u.id + '. ' + u.title + '</option>'; }).join('') + '</select>'; }
+    h += '<tr class="' + (d ? 'dup' : '') + '"><td><b>' + n + '</b></td><td>' + ans + '/' + FK_UNITS.length + '</td><td>' + chips(rk.K, r, 'k', '') + '</td><td>' + chips(rk.M, r, 'm', 'chipm') + '</td><td>' + sel('a', x.a) + (x.a ? '<br><small>一つ目 ' + U[x.a].kid + '</small>' : '') + '</td><td>' + sel('b', x.b) + (x.b ? '<br><small>二つ目 ' + U[x.b].mid + '</small>' : '') + (outTop ? '<br><span class="warn">上位5外</span>' : '') + (x.a && x.a === x.b ? '<br><span class="warn">同じ単元</span>' : '') + (d ? '<br><span class="warn">組み合わせかぶり</span>' : '') + '</td><td class="txt">' + (textOf(n) ? textOf(n).replace(/</g, '&lt;') + '<br><small>（' + textOf(n).length + '字）</small>' : '') + '</td></tr>';
+  });
+  document.getElementById('tbl').innerHTML = ns.length ? h : '<tr><td>まだ だれも おくって いません</td></tr>';
+  document.getElementById('sum').textContent = ns.length + 'にん ' + (dupN ? '／ かぶり ' + dupN + 'にん' : '／ かぶりなし');
+}
+document.getElementById('tbl').addEventListener('change', function(ev){
+  var s = ev.target; if(!s.dataset || !s.dataset.n) return;
+  var n = s.dataset.n, x = F.assign[n] || (F.assign[n] = { a: 0, b: 0 }); x[s.dataset.t] = parseInt(s.value, 10) || 0;
+  if(!x.a && !x.b) delete F.assign[n]; save(); render();
+});
+document.getElementById('auto').onclick = function(){ if(!nums().length) return; if(Object.keys(F.assign).length && !confirm('いまの わりあてを やりなおします。いい？')) return; auto(); };
+document.getElementById('reload').onclick = load;
+function q(v){ return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+document.getElementById('csv').onclick = function(){
+  var lines = [['番号', '一つ目', '二つ目', '文面'].map(q).join(',')];
+  nums().forEach(function(n){ var x = F.assign[n]; if(x) lines.push([n, U[x.a].kid, U[x.b].mid, textOf(n)].map(q).join(',')); });
+  var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' })); a.download = 'shoken_3-' + cls + '.csv'; a.click();
+};
+document.getElementById('cp').onclick = function(){
+  var t = nums().filter(function(n){ return F.assign[n]; }).map(function(n){ return n + '\t' + F.assign[n].a + '\t' + F.assign[n].b + '\t' + textOf(n); }).join('\n');
+  navigator.clipboard.writeText(t).then(function(){ alert('コピーしました（番号・一つ目・二つ目・文面）'); });
+};
+var c0 = 1; try{ c0 = parseInt(localStorage.getItem('fkt_cls'), 10) || 1; }catch(e){}
+document.getElementById('c' + c0).click();
+})();
+</script></body></html>

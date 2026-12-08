@@ -3155,6 +3155,18 @@ const server = http.createServer(function(req, res){
     sendJson(res, 200, f);
     return;
   }
+  if(req.method === 'POST' && url === '/api/fk/delete'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room), f = (cardEx.fk || {})[room];
+      if(f){
+        if(body.all === true){ f.stu = {}; f.assign = {}; }
+        else { const n = parseInt(body.num, 10); delete f.stu[n]; delete f.assign[n]; }
+        saveCardEx();
+      }
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
   if(req.method === 'POST' && url === '/api/fk/assign'){
     readJsonBody(req, function(body){
       const room = normalizeRoom(body && body.room), a = {};

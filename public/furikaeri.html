@@ -64,13 +64,16 @@ textarea{width:100%;font-size:17px;padding:10px;border:3px solid #D3D1C7;border-
 (function(){
 var LAB = { 4: 'ばっちり', 3: 'できた', 2: 'もうすこし', 1: 'むずかしい' };
 var cls = 0, num = 0, data = {}, dirty = false, pk = { k: [], m: [] }, freeText = '';
+var qc = (location.search.match(/[?&]c=([1-3])/) || [])[1], fixed = !!qc;
 try{ cls = parseInt(localStorage.getItem('fk_cls'), 10) || 0; num = parseInt(localStorage.getItem('fk_num'), 10) || 0; }catch(e){}
+if(fixed){ cls = parseInt(qc, 10); try{ var pc = parseInt(localStorage.getItem('fk_cls'), 10); if(pc !== cls) num = 0; }catch(e){} }
 function room(){ return '3-' + cls; }
 function mkPick(id, n, get, set){
   var b = document.getElementById(id); b.innerHTML = '';
   for(var i = 1; i <= n; i++){ (function(v){ var x = document.createElement('button'); x.type = 'button'; x.textContent = v; x.className = get() === v ? 'sel' : '';
     x.onclick = function(){ set(v); Array.prototype.forEach.call(b.children, function(c){ c.className = parseInt(c.textContent, 10) === v ? 'sel' : ''; }); }; b.appendChild(x); })(i); }
 }
+if(fixed){ var lc = document.getElementById('pkC'); lc.previousElementSibling.textContent = '3ねん ' + cls + 'くみ'; lc.style.display = 'none'; }
 mkPick('pkC', 3, function(){ return cls; }, function(v){ cls = v; });
 mkPick('pkN', 40, function(){ return num; }, function(v){ num = v; });
 function done(u){ var r = data[u.id]; return r && r.k && r.m; }

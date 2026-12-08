@@ -17,12 +17,14 @@ th{background:#E6F1FB;position:sticky;top:0}
 .txt{font-size:12px;line-height:1.5;color:#444}
 select{font-size:13px;padding:3px}
 .note{background:#fff;border-radius:10px;padding:10px;margin:8px 0;line-height:1.7}
+@media print{ .bar,.note,table,h1,#qrp,#qrx{display:none!important} body{background:#fff} }
 </style></head><body><div class="wrap">
 <h1>📝 ふりかえり → 所見の文の組み合わせ（外国語 3年）</h1>
 <div class="bar">
   <span>クラス:</span><span id="cls"></span>
   <button id="reload" class="g">🔄 こうしん</button>
   <button id="auto">⚙ 自動で わりあて（かぶりなし）</button>
+  <button id="qrb" style="background:#7F77DD">📱 QRコード（組べつ）</button>
   <button id="xl" style="background:#217346">⬇ Excel（さきほどの形）</button>
   <button id="csv" class="g">⬇ CSV（番号・一つ目・二つ目・文面）</button>
   <button id="cp" class="g">📋 文面を コピー</button>
@@ -32,10 +34,12 @@ select{font-size:13px;padding:3px}
   各児童について、<b>知識・技能が高い単元の上位5つ</b>と、<b>意欲が高い単元の上位5つ</b>を出します。所見は「知・技の文（単元A）＋また、＋思・態の文（単元B）」で、<b>AとBは別の単元</b>（🌟＝児童が「とくに よくできた／がんばった」と えらんだ たんげん。ぜんぶ ⭐が ひくい子も、🌟の たんげんを ゆうせんして ひろいます）、かつ<b>クラス内で（A,B）の組み合わせが重ならない</b>ように自動で割り当てます。割り当ては下の表で手直しできます（赤い行＝組み合わせがかぶっています）。<br>
   番号の数字は、お持ちのExcelの「一つ目・二つ目」と同じです（知・技＝奇数、思・態＝偶数）。
 </div>
+<div id="qrBox" style="display:none;background:#fff;border-radius:12px;padding:14px;margin:10px 0"><div style="display:flex;flex-wrap:wrap;gap:20px;justify-content:center" id="qrs"></div><div style="text-align:center;margin-top:10px"><button id="qrp">🖨 いんさつ</button> <button id="qrx" class="g">とじる</button></div></div>
 <div style="overflow-x:auto"><table id="tbl"></table></div>
 </div>
 <script src="/fk-data.js"></script>
 <script src="/xlsx.full.min.js"></script>
+<script src="/qrcode.js"></script>
 <script>
 (function(){
 var U = {}; FK_UNITS.forEach(function(u){ U[u.id] = u; });
@@ -113,6 +117,18 @@ document.getElementById('csv').onclick = function(){
   nums().forEach(function(n){ var x = F.assign[n]; if(x) lines.push([n, U[x.a].kid, U[x.b].mid, textOf(n), F.stu[n].t || ''].map(q).join(',')); });
   var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv' })); a.download = 'shoken_3-' + cls + '.csv'; a.click();
 };
+document.getElementById('qrb').onclick = function(){
+  var box = document.getElementById('qrs'); box.innerHTML = '';
+  [1, 2, 3].forEach(function(c){
+    var url = location.origin + '/furikaeri?c=' + c, qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+    var d = document.createElement('div'); d.style.textAlign = 'center';
+    d.innerHTML = '<div style="font-size:24px;font-weight:800;margin-bottom:4px">3年 ' + c + '組</div>' + qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace('<svg', '<svg style="width:220px;height:220px"') + '<div style="font-size:12px;color:#555;margin-top:4px">えいごの ふりかえり</div><div style="font-size:11px;color:#888;word-break:break-all;max-width:220px">' + url + '</div>';
+    box.appendChild(d);
+  });
+  document.getElementById('qrBox').style.display = '';
+};
+document.getElementById('qrx').onclick = function(){ document.getElementById('qrBox').style.display = 'none'; };
+document.getElementById('qrp').onclick = function(){ window.print(); };
 document.getElementById('xl').onclick = function(){
   if(typeof XLSX === 'undefined'){ alert('Excel の ライブラリが よみこめて いません。もういちど ひらいてね'); return; }
   var maxN = Math.max(40, Math.max.apply(null, nums().concat([0]))), A = F.assign;

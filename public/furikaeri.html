@@ -62,7 +62,7 @@ textarea{width:100%;font-size:17px;padding:10px;border:3px solid #D3D1C7;border-
 <script src="/fk-data.js"></script>
 <script>
 (function(){
-var LAB = { 4: 'とても', 3: 'よく', 2: 'すこし', 1: 'むずかしい' };
+var LAB = { 4: 'ばっちり', 3: 'できた', 2: 'もうすこし', 1: 'むずかしい' };
 var cls = 0, num = 0, data = {}, dirty = false, pk = { k: [], m: [] }, freeText = '';
 try{ cls = parseInt(localStorage.getItem('fk_cls'), 10) || 0; num = parseInt(localStorage.getItem('fk_num'), 10) || 0; }catch(e){}
 function room(){ return '3-' + cls; }

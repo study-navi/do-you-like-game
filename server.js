@@ -3136,7 +3136,9 @@ const server = http.createServer(function(req, res){
         if(/^\d{1,2}$/.test(u) && (k >= 1 && k <= 5 || m >= 1 && m <= 5)) r[u] = { k: k >= 1 && k <= 5 ? k : 0, m: m >= 1 && m <= 5 ? m : 0 };
       });
       if(!cardEx.fk[room]) cardEx.fk[room] = { stu: {}, assign: {} };
-      cardEx.fk[room].stu[num] = { r: r, at: Date.now() };
+      const pick = function(a){ return Array.isArray(a) ? a.map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x >= 1 && x <= 30; }).slice(0, 3) : []; };
+      const pk = { k: pick(body.pk && body.pk.k), m: pick(body.pk && body.pk.m) };
+      cardEx.fk[room].stu[num] = { r: r, pk: pk, t: String(body.t || '').replace(/[\r\n]+/g, ' ').slice(0, 200), at: Date.now() };
       saveCardEx();
       sendJson(res, 200, { ok: true });
     });

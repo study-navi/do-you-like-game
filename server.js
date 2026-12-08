@@ -3133,7 +3133,7 @@ const server = http.createServer(function(req, res){
       const r = {}, src = (body.r && typeof body.r === 'object') ? body.r : {};
       Object.keys(src).slice(0, 30).forEach(function(u){
         const k = parseInt(src[u] && src[u].k, 10) || 0, m = parseInt(src[u] && src[u].m, 10) || 0;
-        if(/^\d{1,2}$/.test(u) && (k >= 1 && k <= 5 || m >= 1 && m <= 5)) r[u] = { k: k >= 1 && k <= 5 ? k : 0, m: m >= 1 && m <= 5 ? m : 0 };
+        if(/^\d{1,2}$/.test(u) && (k >= 1 && k <= 4 || m >= 1 && m <= 4)) r[u] = { k: k >= 1 && k <= 4 ? k : 0, m: m >= 1 && m <= 4 ? m : 0 };
       });
       if(!cardEx.fk[room]) cardEx.fk[room] = { stu: {}, assign: {} };
       const pick = function(a){ return Array.isArray(a) ? a.map(function(x){ return parseInt(x, 10); }).filter(function(x){ return x >= 1 && x <= 30; }).slice(0, 3) : []; };
@@ -3355,6 +3355,10 @@ const server = http.createServer(function(req, res){
       };
     }).sort(function(a, b){ return String(a.label).localeCompare(String(b.label), 'ja', { numeric: true }); });
     sendJson(res, 200, { room: room, students: students, mode: cardModeOf(room) });
+    return;
+  }
+  if(req.method === 'GET' && /^\/fk-face-[1-4]\.png$/.test(url)){
+    serveFile(res, path.join(PUBLIC_DIR, url.slice(1)), 'image/png');
     return;
   }
   if(req.method === 'GET' && (url === '/furikaeri' || url === '/furikaeri-teacher' || url === '/fk-data.js' || url === '/xlsx.full.min.js')){

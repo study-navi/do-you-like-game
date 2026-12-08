@@ -24,8 +24,8 @@ h1{font-size:22px;margin:6px 0;text-align:center}
 .tk{background:#185FA5}.tm{background:#D85A30}
 .st{display:flex;gap:6px}
 .st button{flex:1;border:3px solid #D3D1C7;background:#fff;border-radius:12px;padding:6px 0;font-family:inherit}
-.st button span{display:block;font-size:26px;line-height:1.2}
-.st button small{display:block;font-size:10px;white-space:nowrap;color:#5F5E5A}
+.st button img{display:block;width:100%;max-width:64px;margin:0 auto;opacity:.55}.st button.on img{opacity:1}
+.st button small{display:block;font-size:11px;margin-top:2px;white-space:nowrap;color:#5F5E5A}
 .st button.on{border-color:#EF9F27;background:#FFF4D6}
 .bar{position:sticky;bottom:0;background:#F3F7FB;padding:8px 0}
 .prog{text-align:center;font-weight:700;margin-bottom:6px}
@@ -46,9 +46,7 @@ textarea{width:100%;font-size:17px;padding:10px;border:3px solid #D3D1C7;border-
 <div id="main" style="display:none">
   <div class="card" style="text-align:center"><b id="who"></b>　<button id="chg" style="font-family:inherit;padding:4px 10px">かえる</button></div>
   <div class="card" style="font-size:15px;line-height:1.6">
-    いちばん ひだりが <b>いちばん よくできた</b>。ひとつ えらんで おしてね。<br>
-    <b>⭐5</b> とても よくできた　<b>⭐4</b> よくできた　<b>⭐3</b> まあまあ　<b>⭐2</b> すこし　<b>⭐1</b> むずかしかった
-  </div>
+    いちばん ひだりが <b>いちばん よくできた</b>。<br>じぶんに いちばん ちかい かおを ひとつ えらんで おしてね。</div>
   <div id="p1">
     <div id="units"></div>
     <div class="bar"><div class="prog" id="prog"></div><button class="go" id="next">つぎへ ▶ （とくに がんばった ことを えらぶ）</button></div>
@@ -64,7 +62,7 @@ textarea{width:100%;font-size:17px;padding:10px;border:3px solid #D3D1C7;border-
 <script src="/fk-data.js"></script>
 <script>
 (function(){
-var LAB = { 5: 'とても', 4: 'よく', 3: 'まあまあ', 2: 'すこし', 1: 'むずかしい' };
+var LAB = { 4: 'とても', 3: 'よく', 2: 'すこし', 1: 'むずかしい' };
 var cls = 0, num = 0, data = {}, dirty = false, pk = { k: [], m: [] }, freeText = '';
 try{ cls = parseInt(localStorage.getItem('fk_cls'), 10) || 0; num = parseInt(localStorage.getItem('fk_num'), 10) || 0; }catch(e){}
 function room(){ return '3-' + cls; }
@@ -83,7 +81,7 @@ function render(){
     h += '<div class="u' + (d ? ' done' : '') + '"><h3>' + (d ? '✅ ' : '') + u.id + '. ' + u.title + '</h3><div class="jp">「' + u.jp + '」</div>' +
       ['k', 'm'].map(function(t){
         return '<div class="q"><span class="tag ' + (t === 'k' ? 'tk' : 'tm') + '">' + (t === 'k' ? 'わかった・できた' : 'すすんで やった') + '</span>' + (t === 'k' ? u.qk : u.qm) + '</div><div class="st">' +
-          [5, 4, 3, 2, 1].map(function(v){ return '<button type="button" class="' + (r[t] === v ? 'on' : '') + '" data-u="' + u.id + '" data-t="' + t + '" data-v="' + v + '"><span>' + (r[t] === v ? '⭐' : '☆') + '</span><small>' + v + ' ' + LAB[v] + '</small></button>'; }).join('') + '</div>';
+          [4, 3, 2, 1].map(function(v){ return '<button type="button" class="' + (r[t] === v ? 'on' : '') + '" data-u="' + u.id + '" data-t="' + t + '" data-v="' + v + '"><img src="/fk-face-' + (5 - v) + '.png" alt=""><small>' + LAB[v] + '</small></button>'; }).join('') + '</div>';
       }).join('') + '</div>';
   });
   document.getElementById('units').innerHTML = h;

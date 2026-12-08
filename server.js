@@ -3357,8 +3357,8 @@ const server = http.createServer(function(req, res){
     sendJson(res, 200, { room: room, students: students, mode: cardModeOf(room) });
     return;
   }
-  if(req.method === 'GET' && (url === '/furikaeri' || url === '/furikaeri-teacher' || url === '/fk-data.js')){
-    const f = url === '/furikaeri' ? 'furikaeri.html' : url === '/furikaeri-teacher' ? 'furikaeri-teacher.html' : 'fk-data.js';
+  if(req.method === 'GET' && (url === '/furikaeri' || url === '/furikaeri-teacher' || url === '/fk-data.js' || url === '/xlsx.full.min.js')){
+    const f = url === '/furikaeri' ? 'furikaeri.html' : url === '/furikaeri-teacher' ? 'furikaeri-teacher.html' : url === '/xlsx.full.min.js' ? 'xlsx.full.min.js' : 'fk-data.js';
     serveFile(res, path.join(PUBLIC_DIR, f), f.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'text/html; charset=utf-8');
     return;
   }

@@ -3133,7 +3133,7 @@ const server = http.createServer(function(req, res){
   if(req.method === 'POST' && url === '/api/card/gift'){
     readJsonBody(req, function(body){
       const room = normalizeRoom(body && body.room), me = cardKey(body && body.me), to = cardKey(body && body.to), st = body && body.state;
-      if(!me || !to || me === to || !/^\d{1,2}ばん$/.test(to) || !/^\d{1,2}ばん$/.test(me) || !st || !Array.isArray(st.items) || st.items.length > 200 || typeof st.w !== 'number' || typeof st.h !== 'number'){ sendJson(res, 400, { error: 'invalid' }); return; }
+      if(!me || !to || me === to || !(/^\d{1,2}ばん$/.test(to) || to === CARD_ALT_KEY) || !/^\d{1,2}ばん$/.test(me) || !st || !Array.isArray(st.items) || st.items.length > 200 || typeof st.w !== 'number' || typeof st.h !== 'number'){ sendJson(res, 400, { error: 'invalid' }); return; }
       if(JSON.stringify(st).length > 300 * 1024){ sendJson(res, 413, { error: 'too large' }); return; }
       if(!cardEx.gifts[room]) cardEx.gifts[room] = {};
       if(!cardEx.gifts[room][to]) cardEx.gifts[room][to] = {};

@@ -415,7 +415,7 @@
 <div class="overlay" id="giftOv" style="z-index:58"><div class="sheet share-sheet" style="max-width:640px">
   <div class="sheet-head"><h3>💌 カードこうかん</h3><button class="xbtn" id="giftClose">✕ とじる</button></div>
   <div class="ex-box"><h4>📬 もらった カード</h4><div id="giftIn"></div></div>
-  <div class="ex-box"><h4>💌 しょうかいした ともだちに カードを おくろう</h4>
+  <div class="ex-box" id="giftOutBox"><h4>💌 しょうかいした ともだちに カードを おくろう</h4>
     <div class="hint" style="margin-bottom:6px">おくりたい ともだちの ばんごうを えらんで、「This is for you.」と いって わたそう（おくった ひとは ✅）</div>
     <div id="giftOut"></div></div>
   <div class="ex-box" id="giftSend" style="display:none">
@@ -1241,8 +1241,9 @@ document.getElementById('rfGo').addEventListener('click', function(){
 var gift = { to: null, seen: 0 };
 function giftSeenKey(){ return 'card_gift_seen_' + ex.room + '_' + norm(ex.me); }
 function giftOpen(){
-  if(!idReady() || isAlt()){ toast('さきに コードと なまえを いれて「きめる」を おしてね'); return; }
+  if(!idReady()){ toast('さきに コードと なまえを いれて「きめる」を おしてね'); return; }
   document.getElementById('giftSend').style.display = 'none'; gift.to = null;
+  document.getElementById('giftOutBox').style.display = isAlt() ? 'none' : '';
   document.getElementById('giftOv').className = 'overlay on';
   giftRender(); giftLoadIn();
   try{ localStorage.setItem(giftSeenKey(), String(Date.now())); }catch(e){}
@@ -1250,6 +1251,7 @@ function giftOpen(){
 }
 function giftRender(){
   var d = ex.data || {}, sent = d.giftsSent || [], h = '', me = norm(ex.me);
+  h += '<button class="tbtn" style="margin:3px;padding:10px 12px;font-size:16px;' + (sent.indexOf('alt') >= 0 ? 'background:#EAF3DE;color:#3B6D11' : 'background:#FAEEDA;color:#854F0B') + '" data-gto="ALT" data-glb="ALTの せんせい">' + (sent.indexOf('alt') >= 0 ? '✅ ' : '') + 'ALTの せんせい</button>';
   for(var n = 1; n <= 40; n++){
     var lb = n + 'ばん'; if(norm(lb) === me) continue;
     var ok = sent.indexOf(norm(lb)) >= 0;

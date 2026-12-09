@@ -3119,7 +3119,7 @@ const server = http.createServer(function(req, res){
       myShop: mine ? { label: mine.label, stock: mine.stock } : null,
       shops: Object.keys(shops).filter(function(k){ return k !== me; }).map(function(k){ return k === CARD_ALT_KEY ? { label: shops[k].label, alt: true, got: 0, altLeft: Math.max(0, CARD_ALT_TIMES - cardAltUsed(room, me)), count: 0 } : { label: shops[k].label, count: shops[k].stock.length, got: cardGaveTo(room, k, me), have: cardStockSummary(shops[k].stock) }; }),
       pairMax: CARD_PAIR_MAX,
-      partnerList: cardPartnerKeys(room, me).filter(function(k){ return k !== CARD_ALT_KEY; }).map(function(k){ const g = ((cardEx.gifts[room] || {})[k] || {})[me]; return { key: k, label: (shops[k] && shops[k].label) || k, sent: !!(((cardEx.gifts[room] || {})[k] || {})[me]) || false, gaveTo: !!(((cardEx.gifts[room] || {})[me] || {})[k]) }; }),
+      giftsSent: Object.keys(cardEx.gifts[room] || {}).filter(function(k){ return ((cardEx.gifts[room] || {})[k] || {})[me]; }),
       giftsIn: Object.keys((cardEx.gifts[room] || {})[me] || {}).map(function(k){ const g = cardEx.gifts[room][me][k]; return { from: g.from, at: g.at }; }),
       gacha: cardGachaOf(room, me),
       rb: (((cardEx.saves[room] || {})[cardKey(me)]) || {}).rb || 0,
@@ -3129,13 +3129,12 @@ const server = http.createServer(function(req, res){
     });
     return;
   }
-  /* さいごの カードこうかん: こうりゅうした ともだちに カードを おくる。gifts[room][あいて][じぶん] = { from, state, at } */
+  /* さいごの カードこうかん: しょうかいした ともだち（クラスの だれでも）に カードを おくる。gifts[room][あいて][じぶん] = { from, state, at } */
   if(req.method === 'POST' && url === '/api/card/gift'){
     readJsonBody(req, function(body){
       const room = normalizeRoom(body && body.room), me = cardKey(body && body.me), to = cardKey(body && body.to), st = body && body.state;
-      if(!me || !to || me === to || to === CARD_ALT_KEY || !st || !Array.isArray(st.items) || st.items.length > 200 || typeof st.w !== 'number' || typeof st.h !== 'number'){ sendJson(res, 400, { error: 'invalid' }); return; }
+      if(!me || !to || me === to || !/^\d{1,2}ばん$/.test(to) || !/^\d{1,2}ばん$/.test(me) || !st || !Array.isArray(st.items) || st.items.length > 200 || typeof st.w !== 'number' || typeof st.h !== 'number'){ sendJson(res, 400, { error: 'invalid' }); return; }
       if(JSON.stringify(st).length > 300 * 1024){ sendJson(res, 413, { error: 'too large' }); return; }
-      if(cardPartnerKeys(room, me).indexOf(to) < 0){ sendJson(res, 403, { error: 'not partner' }); return; }
       if(!cardEx.gifts[room]) cardEx.gifts[room] = {};
       if(!cardEx.gifts[room][to]) cardEx.gifts[room][to] = {};
       const sh = (cardEx.shops[room] || {})[me];

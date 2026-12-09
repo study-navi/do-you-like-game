@@ -415,8 +415,8 @@
 <div class="overlay" id="giftOv" style="z-index:58"><div class="sheet share-sheet" style="max-width:640px">
   <div class="sheet-head"><h3>💌 カードこうかん</h3><button class="xbtn" id="giftClose">✕ とじる</button></div>
   <div class="ex-box"><h4>📬 もらった カード</h4><div id="giftIn"></div></div>
-  <div class="ex-box"><h4>💌 こうりゅうした ともだちに カードを おくろう</h4>
-    <div class="hint" style="margin-bottom:6px">おくりたい ともだちを えらんで、「This is for you.」と いって わたそう</div>
+  <div class="ex-box"><h4>💌 しょうかいした ともだちに カードを おくろう</h4>
+    <div class="hint" style="margin-bottom:6px">おくりたい ともだちの ばんごうを えらんで、「This is for you.」と いって わたそう（おくった ひとは ✅）</div>
     <div id="giftOut"></div></div>
   <div class="ex-box" id="giftSend" style="display:none">
     <h4 id="giftTo"></h4>
@@ -1249,10 +1249,13 @@ function giftOpen(){
   exBadgeGift();
 }
 function giftRender(){
-  var d = ex.data || {}, list = d.partnerList || [];
-  document.getElementById('giftOut').innerHTML = list.length ? list.map(function(p){
-    return '<button class="tbtn" style="margin:3px;padding:10px 14px;font-size:16px;' + (p.gaveTo ? 'background:#EAF3DE;color:#3B6D11' : '') + '" data-gto="' + escapeHtml(p.key) + '" data-glb="' + escapeHtml(p.label) + '">' + (p.gaveTo ? '✅ ' : '') + escapeHtml(p.label) + '</button>';
-  }).join('') : '<div class="empty-note">まだ こうりゅうした ともだちが いないよ。やりとりを して ともだちを ふやそう</div>';
+  var d = ex.data || {}, sent = d.giftsSent || [], h = '', me = norm(ex.me);
+  for(var n = 1; n <= 40; n++){
+    var lb = n + 'ばん'; if(norm(lb) === me) continue;
+    var ok = sent.indexOf(norm(lb)) >= 0;
+    h += '<button class="tbtn" style="margin:3px;min-width:64px;padding:10px 8px;font-size:16px;' + (ok ? 'background:#EAF3DE;color:#3B6D11' : '') + '" data-gto="' + lb + '" data-glb="' + lb + '">' + (ok ? '✅ ' : '') + lb + '</button>';
+  }
+  document.getElementById('giftOut').innerHTML = h;
 }
 function giftLoadIn(){
   var box = document.getElementById('giftIn');

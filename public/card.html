@@ -323,6 +323,7 @@
         <button class="tbtn" id="cutBtn">✂️ きる</button>
         <button class="tbtn" id="exBtn" style="background:#EAF3DE;color:#3B6D11">🛍 やりとり</button>
         <button class="tbtn" id="showBtn" style="background:#E1F5EE;color:#0F6E56">👀 ともだちに みせる</button>
+        <button class="tbtn" id="giftBtn" style="background:#FCEBEB;color:#A32D2D">💌 カードこうかん</button>
         <button class="tbtn" id="shareBtn" style="background:#FAEEDA;color:#854F0B">📤 クラスに おくる</button>
         <button class="tbtn" id="galBtn" style="background:#FBEAF0;color:#993556">📥 みんなの カード</button>
         <button class="tbtn" id="rfBtn" style="background:#EEEDFE;color:#534AB7">📝 ふりかえり</button>
@@ -409,6 +410,21 @@
   <div id="rfBody"></div>
   <button class="tbtn main" id="rfGo" style="width:100%;padding:14px;font-size:17px;margin-top:12px">📝 せんせいに おくる</button>
   <div class="hint" id="rfMsg" style="margin-top:8px;text-align:center"></div>
+</div></div>
+
+<div class="overlay" id="giftOv" style="z-index:58"><div class="sheet share-sheet" style="max-width:640px">
+  <div class="sheet-head"><h3>💌 カードこうかん</h3><button class="xbtn" id="giftClose">✕ とじる</button></div>
+  <div class="ex-box"><h4>📬 もらった カード</h4><div id="giftIn"></div></div>
+  <div class="ex-box"><h4>💌 こうりゅうした ともだちに カードを おくろう</h4>
+    <div class="hint" style="margin-bottom:6px">おくりたい ともだちを えらんで、「This is for you.」と いって わたそう</div>
+    <div id="giftOut"></div></div>
+  <div class="ex-box" id="giftSend" style="display:none">
+    <h4 id="giftTo"></h4>
+    <div style="text-align:center;margin:6px 0"><svg id="giftSvg" xmlns="http://www.w3.org/2000/svg" style="max-width:100%;max-height:220px;border:2px solid #D3D1C7;border-radius:10px;background:#fff"></svg></div>
+    <button class="say-btn" id="giftSay" style="width:100%">🔊 This is for you.</button>
+    <button class="tbtn main" id="giftGo" style="width:100%;padding:14px;font-size:17px;margin-top:8px">💌 おくる</button>
+    <div class="hint" id="giftMsg" style="margin-top:8px;text-align:center"></div>
+  </div>
 </div></div>
 
 <div class="overlay" id="shareOv"><div class="sheet share-sheet">
@@ -1221,6 +1237,71 @@ document.getElementById('rfGo').addEventListener('click', function(){
     .then(function(){ document.getElementById('rfMsg').textContent = '✅ おくったよ！ ありがとう'; toast('ふりかえりを おくったよ'); })
     .catch(function(){ document.getElementById('rfMsg').textContent = '⚠️ おくれなかったよ。もういちど おしてね'; });
 });
+/* ---------- さいごの カードこうかん ---------- */
+var gift = { to: null, seen: 0 };
+function giftSeenKey(){ return 'card_gift_seen_' + ex.room + '_' + norm(ex.me); }
+function giftOpen(){
+  if(!idReady() || isAlt()){ toast('さきに コードと なまえを いれて「きめる」を おしてね'); return; }
+  document.getElementById('giftSend').style.display = 'none'; gift.to = null;
+  document.getElementById('giftOv').className = 'overlay on';
+  giftRender(); giftLoadIn();
+  try{ localStorage.setItem(giftSeenKey(), String(Date.now())); }catch(e){}
+  exBadgeGift();
+}
+function giftRender(){
+  var d = ex.data || {}, list = d.partnerList || [];
+  document.getElementById('giftOut').innerHTML = list.length ? list.map(function(p){
+    return '<button class="tbtn" style="margin:3px;padding:10px 14px;font-size:16px;' + (p.gaveTo ? 'background:#EAF3DE;color:#3B6D11' : '') + '" data-gto="' + escapeHtml(p.key) + '" data-glb="' + escapeHtml(p.label) + '">' + (p.gaveTo ? '✅ ' : '') + escapeHtml(p.label) + '</button>';
+  }).join('') : '<div class="empty-note">まだ こうりゅうした ともだちが いないよ。やりとりを して ともだちを ふやそう</div>';
+}
+function giftLoadIn(){
+  var box = document.getElementById('giftIn');
+  fetch('/api/card/gifts?room=' + encodeURIComponent(ex.room) + '&me=' + encodeURIComponent(ex.me)).then(function(r){ return r.json(); }).then(function(d){
+    var g = d.gifts || [];
+    if(!g.length){ box.innerHTML = '<div class="empty-note">まだ とどいて いないよ</div>'; return; }
+    box.innerHTML = '<div class="gal-grid"></div>';
+    g.forEach(function(c){
+      var div = document.createElement('div'); div.className = 'gal-item';
+      div.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg"></svg><div class="lb">💌 ' + escapeHtml(c.from) + ' から</div><div class="sm">タップで みる</div>';
+      drawCardInto(div.querySelector('svg'), c.state, { noShadow: true, noIds: true });
+      div.addEventListener('click', function(){ showCard(c.state, '💌 ' + c.from + ' から とどいたよ「Thank you.」と いおう'); setGiveStep(1); });
+      box.firstChild.appendChild(div);
+    });
+  }).catch(function(){ box.innerHTML = '<div class="empty-note">よみこめなかったよ</div>'; });
+}
+function exBadgeGift(){
+  var d = ex.data || {}, last = 0, n = 0, from = '';
+  try{ last = parseInt(localStorage.getItem(giftSeenKey()), 10) || 0; }catch(e){}
+  (d.giftsIn || []).forEach(function(g){ if(g.at > last){ n++; from = g.from; } });
+  var open = document.getElementById('giftOv').className.indexOf('on') >= 0;
+  var btn = document.getElementById('giftBtn');
+  btn.innerHTML = '💌 カードこうかん' + (n > 0 && !open ? ' <span class="exbell">🔔 ' + n + '</span>' : '');
+  if(n > (gift.seen || 0) && !open) toast('💌 ' + from + ' から カードが とどいたよ！');
+  gift.seen = open ? 0 : n;
+}
+document.getElementById('giftBtn').addEventListener('click', giftOpen);
+document.getElementById('giftClose').addEventListener('click', function(){ document.getElementById('giftOv').className = 'overlay'; exBadgeGift(); });
+document.getElementById('giftOut').addEventListener('click', function(ev){
+  var t = ev.target; while(t && t !== this && !(t.dataset && t.dataset.gto)) t = t.parentNode;
+  if(!t || !t.dataset || !t.dataset.gto) return;
+  if(!state.items.length){ toast('まず カードを つくってから おくってね'); return; }
+  gift.to = t.dataset.gto;
+  document.getElementById('giftTo').textContent = '💌 ' + t.dataset.glb + ' に おくる';
+  drawCardInto(document.getElementById('giftSvg'), state, { noIds: true });
+  document.getElementById('giftMsg').textContent = '';
+  document.getElementById('giftSend').style.display = '';
+  document.getElementById('giftSend').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+document.getElementById('giftSay').addEventListener('click', function(){ speak('This is for you.'); });
+document.getElementById('giftGo').addEventListener('click', function(){
+  var m = document.getElementById('giftMsg');
+  if(!gift.to) return;
+  m.textContent = 'おくっているよ…';
+  exApi('/api/card/gift', { room: ex.room, me: ex.me, to: gift.to, from: ex.me, state: state })
+    .then(function(){ m.textContent = '✅ おくれたよ！ ともだちに「This is for you.」と いって わたそう'; speak('This is for you.'); return exPoll(); })
+    .then(function(){ giftRender(); })
+    .catch(function(){ m.textContent = '⚠️ おくれなかったよ。もういちど おしてね'; });
+});
 /* ---------- クラスに おくる / みんなの カード ---------- */
 function getRoom(){
   var m = location.search.match(/[?&]room=([^&]+)/);
@@ -1392,6 +1473,7 @@ function exPoll(){
 /* やりとりを ひらいて いない ときも、まっている ひとが いたら しらせる */
 var EX_WAIT_SHOP = { start: 1, wanted: 1, accepted: 1, qtyset: 1, thanked: 1 }, EX_WAIT_CUST = { asked: 1, offered: 1, howmany: 1, given: 1 };
 function exBadge(d){
+  try{ exBadgeGift(); }catch(e){}
   var me = norm(ex.me), n = 0, firstShop = '';
   (d.deals || []).forEach(function(dl){
     var isShop = norm(dl.shop) === me;

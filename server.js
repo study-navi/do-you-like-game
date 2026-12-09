@@ -317,6 +317,7 @@ if(!cardEx.modes) cardEx.modes = {};
 if(!cardEx.gacha) cardEx.gacha = {};
 if(!cardEx.reflects) cardEx.reflects = {};
 if(!cardEx.fk) cardEx.fk = {};
+if(!cardEx.gifts) cardEx.gifts = {};
 function cardModeOf(room){ return cardEx.modes[room] === 'free' ? 'free' : 'material'; }
 let cardExTimer = null;
 function saveCardExNow(){
@@ -381,15 +382,16 @@ function cardAltUsed(room, customerKey){
 }
 /* ガチャ: こうりゅうした ともだち 3にんごとに 1かい（ALT は かぞえない）。けっかは サーバーが きめる */
 const CARD_GACHA_EVERY = 3;
-function cardPartners(room, key){
+function cardPartnerKeys(room, key){
   const set = {};
   cardDealsOf(room).forEach(function(d){
     if(!d.gaveQty) return;
     const other = d.customerKey === key ? d.shopKey : (d.shopKey === key ? d.customerKey : null);
     if(other && other !== key) set[other] = 1;   /* ALT の せんせいも 1にん と かぞえる */
   });
-  return Object.keys(set).length;
+  return Object.keys(set);
 }
+function cardPartners(room, key){ return cardPartnerKeys(room, key).length; }
 function cardGachaOf(room, key){
   const pulls = ((cardEx.gacha[room] || {})[key]) || [];
   const n = cardPartners(room, key);
@@ -531,10 +533,10 @@ function sbHeaders(extra){
 }
 function cardStoreRows(){
   const rooms = {};
-  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardEx.reflects, cardEx.fk, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
+  [cardEx.shops, cardEx.deals, cardEx.saves, cardEx.modes, cardEx.gacha, cardEx.reflects, cardEx.fk, cardEx.gifts, cardShares].forEach(function(o){ Object.keys(o || {}).forEach(function(r){ rooms[r] = 1; }); });
   const rows = {};
   Object.keys(rooms).forEach(function(r){
-    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {}, reflects: (cardEx.reflects || {})[r] || {}, fk: (cardEx.fk || {})[r] || null };
+    rows['ex:' + r] = { shops: cardEx.shops[r] || {}, deals: cardEx.deals[r] || [], saves: cardEx.saves[r] || {}, mode: cardEx.modes[r] || null, gacha: (cardEx.gacha || {})[r] || {}, reflects: (cardEx.reflects || {})[r] || {}, fk: (cardEx.fk || {})[r] || null, gifts: (cardEx.gifts || {})[r] || {} };
     if(cardShares[r]) rows['sh:' + r] = cardShares[r];
   });
   return rows;
@@ -546,13 +548,13 @@ async function cardStoreLoad(){
     if(!res.ok) throw new Error('HTTP ' + res.status + ' ' + (await res.text()).slice(0, 200));
     const rows = await res.json();
     if(rows.length){
-      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {}, reflects: {}, fk: {} }; cardShares = {};
+      cardEx = { shops: {}, deals: {}, saves: {}, modes: {}, gacha: {}, reflects: {}, fk: {}, gifts: {} }; cardShares = {};
       rows.forEach(function(row){
         const room = row.k.slice(3), v = row.v || {};
         if(row.k.indexOf('ex:') === 0){
           cardEx.shops[room] = v.shops || {}; cardEx.deals[room] = v.deals || []; cardEx.saves[room] = v.saves || {};
           if(v.mode) cardEx.modes[room] = v.mode;
-          cardEx.gacha[room] = v.gacha || {}; cardEx.reflects[room] = v.reflects || {}; if(v.fk) cardEx.fk[room] = v.fk;
+          cardEx.gacha[room] = v.gacha || {}; cardEx.reflects[room] = v.reflects || {}; if(v.fk) cardEx.fk[room] = v.fk; cardEx.gifts[room] = v.gifts || {};
         }else if(row.k.indexOf('sh:') === 0){ cardShares[room] = v; }
         sbSig[row.k] = JSON.stringify(v);
       });
@@ -3117,12 +3119,36 @@ const server = http.createServer(function(req, res){
       myShop: mine ? { label: mine.label, stock: mine.stock } : null,
       shops: Object.keys(shops).filter(function(k){ return k !== me; }).map(function(k){ return k === CARD_ALT_KEY ? { label: shops[k].label, alt: true, got: 0, altLeft: Math.max(0, CARD_ALT_TIMES - cardAltUsed(room, me)), count: 0 } : { label: shops[k].label, count: shops[k].stock.length, got: cardGaveTo(room, k, me), have: cardStockSummary(shops[k].stock) }; }),
       pairMax: CARD_PAIR_MAX,
+      partnerList: cardPartnerKeys(room, me).filter(function(k){ return k !== CARD_ALT_KEY; }).map(function(k){ const g = ((cardEx.gifts[room] || {})[k] || {})[me]; return { key: k, label: (shops[k] && shops[k].label) || k, sent: !!(((cardEx.gifts[room] || {})[k] || {})[me]) || false, gaveTo: !!(((cardEx.gifts[room] || {})[me] || {})[k]) }; }),
+      giftsIn: Object.keys((cardEx.gifts[room] || {})[me] || {}).map(function(k){ const g = cardEx.gifts[room][me][k]; return { from: g.from, at: g.at }; }),
       gacha: cardGachaOf(room, me),
       rb: (((cardEx.saves[room] || {})[cardKey(me)]) || {}).rb || 0,
       deals: deals.filter(function(d){ return d.state !== 'done' || Date.now() - d.updatedAt < 3600000; }).slice(-20).map(cardPublicDeal),
       inventory: inventory,
       mode: cardModeOf(room)
     });
+    return;
+  }
+  /* さいごの カードこうかん: こうりゅうした ともだちに カードを おくる。gifts[room][あいて][じぶん] = { from, state, at } */
+  if(req.method === 'POST' && url === '/api/card/gift'){
+    readJsonBody(req, function(body){
+      const room = normalizeRoom(body && body.room), me = cardKey(body && body.me), to = cardKey(body && body.to), st = body && body.state;
+      if(!me || !to || me === to || to === CARD_ALT_KEY || !st || !Array.isArray(st.items) || st.items.length > 200 || typeof st.w !== 'number' || typeof st.h !== 'number'){ sendJson(res, 400, { error: 'invalid' }); return; }
+      if(JSON.stringify(st).length > 300 * 1024){ sendJson(res, 413, { error: 'too large' }); return; }
+      if(cardPartnerKeys(room, me).indexOf(to) < 0){ sendJson(res, 403, { error: 'not partner' }); return; }
+      if(!cardEx.gifts[room]) cardEx.gifts[room] = {};
+      if(!cardEx.gifts[room][to]) cardEx.gifts[room][to] = {};
+      const sh = (cardEx.shops[room] || {})[me];
+      cardEx.gifts[room][to][me] = { from: String(body.from || (sh && sh.label) || me).slice(0, 12), state: st, at: Date.now() };
+      saveCardEx();
+      sendJson(res, 200, { ok: true });
+    });
+    return;
+  }
+  if(req.method === 'GET' && url === '/api/card/gifts'){
+    const room = normalizeRoom(getQueryParam(queryString, 'room')), me = cardKey(getQueryParam(queryString, 'me'));
+    const m = (cardEx.gifts[room] || {})[me] || {};
+    sendJson(res, 200, { gifts: Object.keys(m).map(function(k){ return m[k]; }).sort(function(a, b){ return b.at - a.at; }) });
     return;
   }
   /* 1ねんかんの ふりかえり（たんげんべつ 5だんかい）。fk[room] = { stu:{ばんごう:{r:{たんげん:{k,m}},at}}, assign:{ばんごう:{a,b}} } */

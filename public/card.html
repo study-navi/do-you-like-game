@@ -1134,7 +1134,7 @@ function showCard(st, title){
 }
 /* 🎤 しょうかい: どんな かたちを つかったか、1つずつ えいごで しょうかい する */
 var intro = { st: null, steps: [], i: -1, verb: 'I have' };
-function introVerbBar(){ return '<div class="intro-verb">いいかた：' + ['I have', 'I used'].map(function(v){ return '<button class="vbtn' + (intro.verb === v ? ' on' : '') + '" data-verb="' + v + '">' + v + ' ~</button>'; }).join('') + '</div>'; }
+function introVerbBar(){ return ''; }
 function introSetVerb(v){ intro.verb = v; var st = intro.st; var keep = intro.i; introInit(st); if(keep >= 0){ intro.i = Math.min(keep, intro.steps.length - 1); introRender(); } }
 function introInit(st){
   intro.st = st; intro.i = -1; intro.steps = [];
